@@ -1,7 +1,9 @@
 # GeoHelper
-Geo related helper classes used in my other repos. Current version: v0.1
+Geo related helper classes used in my other repos. Current version: v1.0
 
-## Status
+Used by [GeoTagger](https://github.com/ThomasDaheim/GeoTagger) 1.0.
+
+## Features
 
 * `tf.geo.map.LeafletMapView`: Leaflet map in a JavaFX WebView - taken over from [GPXEditor](https://github.com/ThomasDaheim/GPXEditor) and decoupled from it
   * base layers without API key (OpenStreetMap, OpenTopoMap, Esri, Google, Bing, TopPlusOpen); Mapbox and OpenCycleMap with `MapLayer.withApiKey()`
