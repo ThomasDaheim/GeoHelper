@@ -44,4 +44,25 @@ public interface ElevationProvider {
      * @return name for messages, e.g. "SRTM"
      */
     String name();
+
+    /**
+     * Stands in for a source that isn't set up (no SRTM folder, no API key) - tells the user only when it is asked.
+     *
+     * @param name name of the missing source, e.g. "openrouteservice"
+     * @param message what the user has to do, e.g. "Please enter your openrouteservice API key in the preferences"
+     * @return a provider that fails each lookup with a {@link GeoServiceException.Kind#CONFIGURATION} exception
+     */
+    static ElevationProvider unavailable(String name, String message) {
+        return new ElevationProvider() {
+            @Override
+            public List<OptionalDouble> elevations(List<LatLon> positions) throws GeoServiceException {
+                throw new GeoServiceException(GeoServiceException.Kind.CONFIGURATION, message);
+            }
+
+            @Override
+            public String name() {
+                return name;
+            }
+        };
+    }
 }
