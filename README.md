@@ -26,12 +26,14 @@ Used by [GeoTagger](https://github.com/ThomasDaheim/GeoTagger) 1.0.
   * one call = one request: caching, throttling (`minRequestInterval()`) and retries are up to the caller
   * HTTP via `HttpTransport` - `JdkHttpTransport` (java.net.http with timeouts) or a fake in tests
 * `tf.geo.service`: elevation behind the interface `ElevationProvider` - a list of positions to a list of elevations in meters
-  * `SrtmElevationProvider`: SRTM tiles (.hgt, SRTM1 or SRTM3) from a local folder, nearest grid point or bilinear (`SrtmInterpolation`), the last 8 tiles in memory; `missingTiles()` tells what to download
+  * `ElevationLookup`: both sources combined in the order of an `ElevationSource` (SRTM first / only, openrouteservice first / only) - each position once, the second source only for the gaps, openrouteservice in blocks of 1000 with a pause between them (`Sleeper`) and retries of temporary problems; the result tells found, not found and failed positions and the first problem - shared by GeoTagger and GPXEditor
+  * `ElevationProvider.unavailable()`: stands in for a source that isn't set up (no folder, no key) and names the problem only when asked
+  * `SrtmElevationProvider`: SRTM tiles (.hgt, SRTM1 or SRTM3) from a local folder, nearest grid point or bilinear (`SrtmInterpolation`), the last 8 tiles in memory (or as many as given); missing tiles aren't remembered, so a downloaded one is found right away; `missingTiles()` tells what to download; `SrtmTile.name()` / `latitude()` / `longitude()` convert between positions and tile names
   * `SrtmDownloader`: SRTM1 per tile from ESA (step.esa.int, 60° N - 56° S; outside automatically SRTM3) or SRTM3 in blocks from viewfinderpanoramas.org; SRTM3 tiles are replaced by SRTM1, never the other way round (`SrtmElevationProvider.upgradableTiles()` tells which) (block names as in GPXEditor) - zip entries with unsafe paths are refused, no half written files, broken tiles are replaced; a failed download doesn't stop the others, the result tells which tiles are missing and why, and which the server doesn't have (404); only entries named like tiles (`N46E011`) are written, existing tiles of an SRTM3 block aren't copied, leftovers of an aborted download (`.part`, temporary zips) older than an hour are removed
   * `JdkFileDownload`: ends a download that gets no new data for a minute; HTTP 404 comes as `FileNotOnServerException`
   * `OpenRouteServiceElevationProvider`: openrouteservice /elevation/point and /elevation/line with an API key, at most 1000 points per call; an answer for other points than asked for is an error
 
-GPXEditor will switch to GeoHelper later on.
+GPXEditor uses the elevation part since its version 6.0 (in development); its map will follow.
 
 The ExifTool wrapper that started here has moved to its own library [ExifToolHelper](https://github.com/ThomasDaheim/ExifToolHelper), so its users don't get JavaFX or map dependencies.
 
