@@ -130,7 +130,8 @@ public final class ElevationLookup {
                 missing = List.of();
             }
         }
-        progress.accept(found.size() + failed.size(), total);
+        // like GeoTagger's AltitudeEnricher before the move: as first source the values found, as second source all done
+        progress.accept(source == ElevationSource.ORS_FIRST ? total : found.size(), total);
         return missing;
     }
 
@@ -138,6 +139,8 @@ public final class ElevationLookup {
             int total, BiConsumer<Integer, Integer> progress) throws InterruptedException {
         final List<LatLon> missing = new ArrayList<>();
         final List<LatLon> orsFailed = new ArrayList<>();
+        // each asked position counts as done, with or without value - like GeoTagger's AltitudeEnricher before the move
+        int done = total - open.size();
         boolean stopped = false;
         for (int start = 0; start < open.size(); start += OpenRouteServiceElevationProvider.BLOCK_SIZE) {
             final List<LatLon> block = open.subList(start, Math.min(start + OpenRouteServiceElevationProvider.BLOCK_SIZE, open.size()));
@@ -156,7 +159,8 @@ public final class ElevationLookup {
                 // further blocks would fail the same way - quota, key, or a problem that lasted through all retries
                 stopped = ex.kind() != GeoServiceException.Kind.FAILED;
             }
-            progress.accept(found.size() + failed.size() + orsFailed.size(), total);
+            done += block.size();
+            progress.accept(done, total);
         }
         if (source == ElevationSource.ORS_FIRST) {
             // SRTM may still know the positions openrouteservice couldn't answer

@@ -183,6 +183,20 @@ class ElevationLookupTest {
     }
 
     @Test
+    void progressReachesTotalWithoutValues() throws InterruptedException {
+        // final review of GPXEditor's plan 2a: GeoTagger's progress bar - positions openrouteservice has no value for count
+        // as done, like before the move from GeoTagger
+        final List<int[]> progress = new ArrayList<>();
+        final FakeElevationProvider nothing = new FakeElevationProvider("ORS", position -> OptionalDouble.empty());
+
+        new ElevationLookup(null, nothing, ElevationSource.ORS_ONLY, sleeps::add, INTERVAL)
+                .lookup(List.of(A, B), (done, total) -> progress.add(new int[]{done, total}));
+
+        assertEquals(2, progress.get(progress.size() - 1)[0]);
+        assertEquals(2, progress.get(progress.size() - 1)[1]);
+    }
+
+    @Test
     void threadSleepWaits() throws InterruptedException {
         final long start = System.nanoTime();
         Sleeper.threadSleep().sleep(Duration.ofMillis(20));
