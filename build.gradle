@@ -23,8 +23,7 @@ plugins {
 }
 
 group = 'tf.GeoHelper'
-// 1.0 together with GeoTagger 1.0 (user decision 29.11.2026)
-version = '1.0'
+version = '1.1'
 description = 'Geo helpers (map, geo services) for ThomasDaheim Java applications'
 
 // classifier of the platform specific JavaFX jars (win / mac / linux)
