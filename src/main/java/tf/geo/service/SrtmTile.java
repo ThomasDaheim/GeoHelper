@@ -66,6 +66,36 @@ public final class SrtmTile {
     }
 
     /**
+     * @param name name of a tile, e.g. N46E011 or S34W071 (case doesn't matter)
+     * @return latitude of its south-west corner, e.g. 46 or -34
+     * @throws IllegalArgumentException if it isn't the name of a tile
+     */
+    public static int latitude(String name) {
+        final String checked = checkName(name);
+        final int value = Integer.parseInt(checked.substring(1, 3));
+        return checked.charAt(0) == 'S' ? -value : value;
+    }
+
+    /**
+     * @param name name of a tile, e.g. N46E011 or S34W071 (case doesn't matter)
+     * @return longitude of its south-west corner, e.g. 11 or -71
+     * @throws IllegalArgumentException if it isn't the name of a tile
+     */
+    public static int longitude(String name) {
+        final String checked = checkName(name);
+        final int value = Integer.parseInt(checked.substring(4, 7));
+        return checked.charAt(3) == 'W' ? -value : value;
+    }
+
+    private static String checkName(String name) {
+        final String upper = name == null ? "" : name.toUpperCase(Locale.ROOT);
+        if (!upper.matches("[NS]\\d{2}[EW]\\d{3}")) {
+            throw new IllegalArgumentException("Not the name of an SRTM tile: " + name);
+        }
+        return upper;
+    }
+
+    /**
      * Cheap check without reading the file - e.g. for the files to download.
      *
      * @param file a .hgt file

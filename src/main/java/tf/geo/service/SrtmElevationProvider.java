@@ -40,18 +40,19 @@ import tf.geo.LatLon;
 
 /**
  * Elevation from SRTM tiles (.hgt) in a local folder - offline, no key. A missing tile gives no value; download it
- * with SrtmDownloader. At most 8 tiles stay in memory (an SRTM1 tile takes about 26 MB).
+ * with SrtmDownloader. By default at most 8 tiles stay in memory (an SRTM1 tile takes about 26 MB).
  */
 public final class SrtmElevationProvider implements ElevationProvider {
     private static final int CACHED_TILES = 8;
 
     private final Path folder;
     private final SrtmInterpolation interpolation;
+    private final int maxTiles;
     // the tiles used last - missing tiles aren't remembered, so that downloaded ones are found right away
     private final Map<String, SrtmTile> tiles = new LinkedHashMap<>(16, 0.75f, true) {
         @Override
         protected boolean removeEldestEntry(Map.Entry<String, SrtmTile> eldest) {
-            return size() > CACHED_TILES;
+            return size() > maxTiles;
         }
     };
 
@@ -60,8 +61,22 @@ public final class SrtmElevationProvider implements ElevationProvider {
      * @param interpolation nearest grid point or bilinear
      */
     public SrtmElevationProvider(Path folder, SrtmInterpolation interpolation) {
+        this(folder, interpolation, CACHED_TILES);
+    }
+
+    /**
+     * @param folder folder with the .hgt files, named like N46E011.hgt
+     * @param interpolation nearest grid point or bilinear
+     * @param maxTiles how many tiles stay in memory - e.g. more for a panorama that looks around 100 km
+     * @throws IllegalArgumentException if maxTiles is less than 1
+     */
+    public SrtmElevationProvider(Path folder, SrtmInterpolation interpolation, int maxTiles) {
+        if (maxTiles < 1) {
+            throw new IllegalArgumentException("maxTiles must be at least 1: " + maxTiles);
+        }
         this.folder = Objects.requireNonNull(folder);
         this.interpolation = Objects.requireNonNull(interpolation);
+        this.maxTiles = maxTiles;
     }
 
     @Override

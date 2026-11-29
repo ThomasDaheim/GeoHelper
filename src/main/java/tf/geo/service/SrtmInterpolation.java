@@ -46,4 +46,12 @@ public enum SrtmInterpolation {
     public String label() {
         return label;
     }
+
+    /**
+     * @return the label - e.g. for choice boxes that show toString() (GPXEditor's EnumHelper)
+     */
+    @Override
+    public String toString() {
+        return label;
+    }
 }

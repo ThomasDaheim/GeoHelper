@@ -52,6 +52,14 @@ public enum SrtmFormat {
     }
 
     /**
+     * @return the label - e.g. for choice boxes that show toString() (GPXEditor's EnumHelper)
+     */
+    @Override
+    public String toString() {
+        return label;
+    }
+
+    /**
      * @param tile name like N46E011
      * @return true if ESA has SRTM1 for it - from 60° N to 56° S
      */
