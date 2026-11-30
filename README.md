@@ -20,6 +20,8 @@ Used by [GeoTagger](https://github.com/ThomasDaheim/GeoTagger) 1.0.
 * `tf.geo.service`: reverse geocoding behind the interface `ReverseGeocoder` - position to `Place` (country code, country, state, city, sublocation)
   * `GeoNamesReverseGeocoder`: GeoNames `findNearbyPlaceName` over https, needs a GeoNames user enabled for the web services; the nearest place that isn't a district is the city, a district (e.g. Eixample in Barcelona) the sublocation if it is the nearest place; historical, abandoned and destroyed places (e.g. dioceses, medieval counties) are ignored; an answer with districts only (e.g. at Milano Centrale) gets the town from a second request for towns only (`cities1000`)
   * `MapboxReverseGeocoder`: Mapbox Geocoding API v6, needs an access token; sublocation from locality or neighborhood
+  * `details()`: the place with address, postcode and district (`PlaceDetails`) where the service knows them - Mapbox fills them, the address only for an address or a street; kept beside `Place` so that places stay comparable
+  * `PlaceService` (GeoNames / Mapbox) and `ReverseGeocoders.create(service, geoNamesUser, mapboxToken, language)`: the service chosen in an app's preferences - a missing user or token is a `GeoServiceException` of kind CONFIGURATION
   * `nearby()`: the places to choose from with their distance (`NearbyPlace`), the best answer first - GeoNames lists the districts and cities of the same request, other services just their one answer
   * names in a chosen language (e.g. "de"), or in the service's default when the language is empty
   * errors as `GeoServiceException` with a kind: retry later, quota used up, settings wrong, or failed
@@ -33,7 +35,7 @@ Used by [GeoTagger](https://github.com/ThomasDaheim/GeoTagger) 1.0.
   * `JdkFileDownload`: ends a download that gets no new data for a minute; HTTP 404 comes as `FileNotOnServerException`
   * `OpenRouteServiceElevationProvider`: openrouteservice /elevation/point and /elevation/line with an API key, at most 1000 points per call; an answer for other points than asked for is an error
 
-GPXEditor uses the elevation part since its version 6.0 (in development); its map will follow.
+GPXEditor uses the elevation part and the reverse geocoding ("What is here?") since its version 6.0 (in development); its map will follow.
 
 The ExifTool wrapper that started here has moved to its own library [ExifToolHelper](https://github.com/ThomasDaheim/ExifToolHelper), so its users don't get JavaFX or map dependencies.
 
