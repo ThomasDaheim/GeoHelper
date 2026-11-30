@@ -66,6 +66,11 @@ public final class MapboxReverseGeocoder implements ReverseGeocoder {
 
     @Override
     public Optional<Place> reverse(LatLon position) throws GeoServiceException {
+        return details(position).map(PlaceDetails::place);
+    }
+
+    @Override
+    public Optional<PlaceDetails> details(LatLon position) throws GeoServiceException {
         final HttpTransport.Response response;
         try {
             response = transport.get(requestUri(position));
@@ -83,7 +88,7 @@ public final class MapboxReverseGeocoder implements ReverseGeocoder {
             throw new GeoServiceException(GeoServiceException.Kind.FAILED, "Mapbox request failed (HTTP " + status + ")");
         }
         try {
-            return parse(response.body());
+            return parseDetails(response.body());
         } catch (IllegalArgumentException ex) {
             throw new GeoServiceException(GeoServiceException.Kind.FAILED, ex.getMessage(), ex);
         }
@@ -123,6 +128,18 @@ public final class MapboxReverseGeocoder implements ReverseGeocoder {
      * @throws IllegalArgumentException if the answer isn't JSON
      */
     static Optional<Place> parse(String json) {
+        return parseDetails(json).map(PlaceDetails::place);
+    }
+
+    /**
+     * Reads the place like {@link #parse(String)} and besides it the full address (only if the feature is an address
+     * or a street), the postcode and the district - from the context or from the feature itself.
+     *
+     * @param json answer of Mapbox
+     * @return the place with its details, empty if Mapbox found no feature or no place
+     * @throws IllegalArgumentException if the answer isn't JSON
+     */
+    static Optional<PlaceDetails> parseDetails(String json) {
         final JsonNode root;
         try {
             root = MAPPER.readTree(json);
@@ -143,6 +160,9 @@ public final class MapboxReverseGeocoder implements ReverseGeocoder {
         if (sublocation == null) {
             sublocation = text(context.path("neighborhood").path("name"));
         }
+        String postcode = text(context.path("postcode").path("name"));
+        String district = text(context.path("district").path("name"));
+        String address = null;
         // the feature itself is not part of its context
         final String name = text(properties.path("name"));
         switch (Objects.requireNonNullElse(text(properties.path("feature_type")), "")) {
@@ -150,12 +170,15 @@ public final class MapboxReverseGeocoder implements ReverseGeocoder {
             case "region" -> state = state == null ? name : state;
             case "place" -> city = city == null ? name : city;
             case "locality", "neighborhood" -> sublocation = sublocation == null ? name : sublocation;
+            case "postcode" -> postcode = postcode == null ? name : postcode;
+            case "district" -> district = district == null ? name : district;
+            case "address", "street" -> address = text(properties.path("full_address"));
             default -> {
-                // address, street, postcode, ...: only the context counts
+                // poi, block, ...: only the context counts
             }
         }
         final Place place = new Place(countryCode, country, state, city, sublocation);
-        return place.isEmpty() ? Optional.empty() : Optional.of(place);
+        return place.isEmpty() ? Optional.empty() : Optional.of(new PlaceDetails(place, address, postcode, district));
     }
 
     private static String text(JsonNode node) {

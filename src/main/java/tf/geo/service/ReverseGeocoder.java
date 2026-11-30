@@ -43,6 +43,18 @@ public interface ReverseGeocoder {
     Optional<Place> reverse(LatLon position) throws GeoServiceException;
 
     /**
+     * The place with address, postcode and district where the service knows them - with one request like reverse().
+     * By default the answer of reverse() without details.
+     *
+     * @param position position to look up
+     * @return the place with its details, empty if the service knows none there
+     * @throws GeoServiceException if the request failed - its kind tells whether a retry makes sense
+     */
+    default Optional<PlaceDetails> details(LatLon position) throws GeoServiceException {
+        return reverse(position).map(PlaceDetails::of);
+    }
+
+    /**
      * Places near the position to choose from, e.g. the districts of a city - with one request like reverse().
      * By default the answer of reverse() alone, with distance 0.
      *

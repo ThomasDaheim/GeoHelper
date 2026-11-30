@@ -58,4 +58,11 @@ class ReverseGeocoderTest {
         assertEquals(List.of(new NearbyPlace(moab, 0)), answering(Optional.of(moab)).nearby(new LatLon(38.57, -109.55)));
         assertEquals(List.of(), answering(Optional.empty()).nearby(new LatLon(0, -30)));
     }
+
+    @Test
+    void defaultDetailsWrapReverse() throws GeoServiceException {
+        final Place moab = new Place("US", "United States", "Utah", "Moab", null);
+        assertEquals(Optional.of(PlaceDetails.of(moab)), answering(Optional.of(moab)).details(new LatLon(38.57, -109.55)));
+        assertEquals(Optional.empty(), answering(Optional.empty()).details(new LatLon(0, -30)));
+    }
 }
