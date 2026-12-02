@@ -15,7 +15,9 @@ Used by [GeoTagger](https://github.com/ThomasDaheim/GeoTagger) 1.0.
   * clustering set in `MapConfig`: radius (default 40 px) and the zoom from which markers aren't bundled anymore (default 15) - markercluster has no minimum count
   * tracks as one or more lines (`TrackLine`), each with its own colour - shown, hidden and removed together
   * a line's style (width, opacity, line ends) and a tooltip while the mouse is over it; `setTrackStyle` changes the style of all lines of a track; `geoTrackLines(id)` gives own scripts the lines of a track, `geoRegisterTrack(id, layer)` adds a line drawn by an own script under an id
-  * a marker (or a circle) with `MarkerOptions.linePoint` moves that point of the track line while it is dragged
+  * `showTrack` with an id that is shown already and the same number of lines changes these lines in place - they stay below markers drawn after them
+  * labels and tooltips are shown as text, not as HTML (e.g. `<Nord>` in a name), newlines as line breaks
+  * a marker (or a circle) with `MarkerOptions.linePoint` moves that point of the track line while it is dragged; a click on a circle without moving reports nothing
   * callbacks for marker clicks and drags, and for an area drawn with Ctrl + drag (`MapListener.areaSelected`, as GPXEditor's waypoint selection)
   * pixel position to lat / lon (e.g. for drag & drop and context menus)
   * the view stays in the world with the markers when zoomed far out

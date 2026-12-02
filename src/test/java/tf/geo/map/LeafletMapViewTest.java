@@ -496,7 +496,7 @@ class LeafletMapViewTest {
         show(map, fixed("a", MarkerColor.BLUE, MarkerOptions.FIXED.withLabel("W1")));
         assertEquals(Boolean.TRUE, js(map, "geoMarker('a').getTooltip().options.permanent"));
         assertEquals("geo-label", js(map, "geoMarker('a').getTooltip().options.className"));
-        assertEquals("W1", js(map, "geoMarker('a').getTooltip().getContent()"));
+        assertEquals("W1", js(map, "geoMarker('a').getTooltip().getElement().textContent"));
         // its style comes from GeoMap.css
         assertEquals("14px", js(map, "getComputedStyle(document.querySelector('.geo-label')).fontSize"));
     }
@@ -573,7 +573,7 @@ class LeafletMapViewTest {
         final LeafletMapView map = FxTestSupport.readyMap();
         showTrack(map, "t", new TrackLine(points(46, 11, 46.1, 11.1), "red", 5, 0.5, "square", "Tour 'A'"));
         assertEquals("red|5|0.5|square", js(map, "var o = geoTrackLines('t')[0].options; [o.color, o.weight, o.opacity, o.lineCap].join('|')"));
-        assertEquals("Tour 'A'", js(map, "geoTrackLines('t')[0].getTooltip().getContent()"));
+        assertEquals("Tour 'A'", js(map, "var l = geoTrackLines('t')[0]; l.openTooltip(); l.getTooltip().getElement().textContent"));
         assertEquals(Boolean.TRUE, js(map, "geoTrackLines('t')[0].getTooltip().options.sticky"));
         // GeoTagger's lines: defaults and no tooltip
         showTrack(map, "g", new TrackLine(points(46, 11, 46.1, 11.1), "#ff0000"));
@@ -659,11 +659,43 @@ class LeafletMapViewTest {
     }
 
     @Test
+    void circleClickedWithoutMovingReportsNothing() {
+        final LeafletMapView map = FxTestSupport.readyMap();
+        final List<String> events = listen(map);
+        show(map, fixed("c", new CircleIcon(4, "red", "yellow", 1, 1.0), MarkerOptions.FIXED.withDraggable(true)));
+        js(map, "geoMarker('c').fire('mousedown'); geoMarker('c').fire('mouseup');");
+        assertEquals(Boolean.TRUE, js(map, "myMap.dragging.enabled()"));
+        assertEquals(List.of(), events);
+    }
+
+    @Test
+    void trackShownAgainIsUpdatedInPlace() {
+        final LeafletMapView map = FxTestSupport.readyMap();
+        showTrack(map, "t", new TrackLine(points(46, 11, 46.1, 11.1), "red", 5, 0.5, "square", "old"));
+        js(map, "var before = geoTrackLines('t')[0];");
+        showTrack(map, "t", new TrackLine(points(46, 11, 46.2, 11.2), "blue", 3, 0.8, "round", "new"));
+        // same line: it keeps its place in the drawing order, e.g. below the markers drawn after it
+        assertEquals(Boolean.TRUE, js(map, "geoTrackLines('t')[0] === before && myMap.hasLayer(before)"));
+        assertEquals("46.2,11.2|blue|3|0.8|round", js(map, "var l = geoTrackLines('t')[0]; var p = l.getLatLngs()[1]; var o = l.options;"
+                + " [p.lat + ',' + p.lng, o.color, o.weight, o.opacity, o.lineCap].join('|')"));
+        assertEquals("new", js(map, "var l = geoTrackLines('t')[0]; l.openTooltip(); l.getTooltip().getElement().textContent"));
+        // another number of lines: drawn anew
+        showTrack(map, "t", new TrackLine(points(46, 11, 46.1, 11.1), "red"), new TrackLine(points(47, 12, 47.1, 12.1), "red"));
+        assertEquals(2, number(js(map, "geoTrackLines('t').length")));
+        assertEquals(Boolean.FALSE, js(map, "myMap.hasLayer(before)"));
+    }
+
+    @Test
     void textsAreEscaped() {
         final LeafletMapView map = FxTestSupport.readyMap();
-        final String text = "O'Brien \"x\" \\ </script>\nVöls";
+        // shown as text, not as HTML
+        final String text = "O'Brien \"x\" \\ </script>\n<b>Völs</b> &amp; <img src=x onerror=\"jscallback.log('injected')\">";
         show(map, new MapMarker("q", new LatLon(46, 11), text, ICON, MarkerOptions.FIXED.withLabel(text)));
+        showTrack(map, "t", new TrackLine(points(46, 11, 46.1, 11.1), "red", 5, 0.5, "square", text));
         assertEquals(text, js(map, "geoMarker('q').options.title"));
-        assertEquals(text, js(map, "geoMarker('q').getTooltip().getContent()"));
+        assertEquals(text, js(map, "geoMarker('q').getTooltip().getElement().textContent"));
+        assertEquals(0, number(js(map, "geoMarker('q').getTooltip().getElement().getElementsByTagName('img').length")));
+        assertEquals(text, js(map, "var l = geoTrackLines('t')[0]; l.openTooltip(); l.getTooltip().getElement().textContent"));
+        assertEquals(0, number(js(map, "geoTrackLines('t')[0].getTooltip().getElement().getElementsByTagName('img').length")));
     }
 }

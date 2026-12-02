@@ -44,6 +44,7 @@ public record MapMarker(String id, LatLon position, String title, MapIcon icon, 
      * @param title tooltip of the marker
      * @param icon what is shown: a colour, an own PNG or a circle
      * @param options how it behaves: clustering, dragging, clicking, ...
+     * @throws NullPointerException if id, position, icon or options is null
      */
     public MapMarker {
         Objects.requireNonNull(id);

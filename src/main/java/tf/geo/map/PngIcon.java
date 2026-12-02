@@ -45,6 +45,7 @@ public record PngIcon(String name, String base64, int width, int height, int anc
      * @param height height in pixels
      * @param anchorX x of the point of the icon that is at the position, from the left
      * @param anchorY y of the point of the icon that is at the position, from the top
+     * @throws NullPointerException if name or base64 is null
      * @throws IllegalArgumentException if the name is empty
      */
     public PngIcon {

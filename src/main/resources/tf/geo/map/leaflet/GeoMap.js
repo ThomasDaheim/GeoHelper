@@ -58,6 +58,14 @@ function geoMarker(id) {
     return geoMarkers[id];
 }
 
+// a text of a label or tooltip shown as text, not as HTML (e.g. "<Nord>" in a name) - newlines as line breaks
+function geoTextNode(text) {
+    var span = document.createElement('span');
+    span.textContent = text;
+    span.style.whiteSpace = 'pre-line';
+    return span;
+}
+
 function geoCreateMarker(data) {
     var marker;
     if (data.icon.kind === 'circle') {
@@ -78,7 +86,7 @@ function geoCreateMarker(data) {
     marker.geoId = data.id;
     marker.geoLine = data.line;
     if (data.label !== null) {
-        marker.bindTooltip(data.label, { permanent: true, direction: 'right', className: 'geo-label' });
+        marker.bindTooltip(geoTextNode(data.label), { permanent: true, direction: 'right', className: 'geo-label' });
     }
     if (data.clickable) {
         marker.on('click', function (e) {
@@ -130,7 +138,10 @@ function geoMoveLinePoint(line, latlng) {
 // a circle marker can't be dragged by Leaflet: mouse down on it, the map follows the mouse, mouse up ends it (same
 // as GPXEditor's former makeDraggable)
 function geoMakeCircleDraggable(marker) {
+    // a click without moving the mouse reports nothing
+    var moved = false;
     var follow = function (e) {
+        moved = true;
         marker.setLatLng(e.latlng);
         geoMoveLinePoint(marker.geoLine, e.latlng);
     };
@@ -143,11 +154,14 @@ function geoMakeCircleDraggable(marker) {
         myMap.dragging.enable();
         myMap.off('mousemove', follow);
         myMap.off('mouseup', end);
-        var position = marker.getLatLng();
-        jscallback.markerMoved(marker.geoId, position.lat, position.lng);
+        if (moved) {
+            var position = marker.getLatLng();
+            jscallback.markerMoved(marker.geoId, position.lat, position.lng);
+        }
     };
     marker.on('mousedown', function () {
         dragging = true;
+        moved = false;
         myMap.dragging.disable();
         myMap.on('mousemove', follow);
         // the mouse may be released beside the circle
@@ -192,17 +206,35 @@ function geoRemoveTrack(id) {
 
 // lines: [{coords: [[lat, lng], ...], color, weight, opacity, lineCap, tooltip}] - shown, hidden and removed together
 function geoShowTrack(id, lines) {
+    var existing = geoTrackLines(id);
+    if (existing.length > 0 && existing.length === lines.length) {
+        // same number of lines: changed in place - they keep their place in the drawing order, e.g. below the
+        // selected circles on a canvas, which otherwise can't be grabbed anymore
+        for (var j = 0; j < lines.length; j++) {
+            existing[j].setLatLngs(lines[j].coords);
+            existing[j].setStyle({ color: lines[j].color, weight: lines[j].weight, opacity: lines[j].opacity,
+                lineCap: lines[j].lineCap });
+            geoBindLineTooltip(existing[j], lines[j].tooltip);
+        }
+        return;
+    }
     geoRemoveTrack(id);
     var polylines = [];
     for (var i = 0; i < lines.length; i++) {
         var polyline = L.polyline(lines[i].coords, { color: lines[i].color, weight: lines[i].weight,
             opacity: lines[i].opacity, lineCap: lines[i].lineCap });
-        if (lines[i].tooltip !== null) {
-            polyline.bindTooltip(lines[i].tooltip, { sticky: true });
-        }
+        geoBindLineTooltip(polyline, lines[i].tooltip);
         polylines.push(polyline);
     }
     geoTracks[id] = L.featureGroup(polylines).addTo(myMap);
+}
+
+// tooltip: text or null
+function geoBindLineTooltip(polyline, tooltip) {
+    polyline.unbindTooltip();
+    if (tooltip !== null) {
+        polyline.bindTooltip(geoTextNode(tooltip), { sticky: true });
+    }
 }
 
 // style: {color, weight, opacity, lineCap} for all lines of the track
