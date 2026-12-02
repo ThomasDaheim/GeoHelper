@@ -72,4 +72,13 @@ public record MapMarker(String id, LatLon position, String title, MapIcon icon, 
     public MarkerColor color() {
         return icon instanceof MarkerColor color ? color : null;
     }
+
+    /**
+     * GeoTagger's "selected" of the short constructor: on the map itself, not in a cluster, and draggable.
+     *
+     * @return true for a marker that isn't clustered and can be dragged
+     */
+    public boolean selected() {
+        return !options.clustered() && options.draggable();
+    }
 }

@@ -48,12 +48,15 @@ class MapMarkerTest {
         assertNull(selected.options().label());
         assertFalse(selected.options().highlighted());
         assertNull(selected.options().linePoint());
+        // GeoTagger's MapMarkersTest reads it
+        assertTrue(selected.selected());
 
         final MapMarker other = new MapMarker("b", POSITION, "b.jpg", MarkerColor.BLUE, false);
         assertTrue(other.options().clustered());
         assertFalse(other.options().draggable());
         assertTrue(other.options().clickable());
         assertEquals(0, other.options().zIndexOffset());
+        assertFalse(other.selected());
         // GeoTagger compares markers built the old way
         assertEquals(new MapMarker("b", POSITION, "b.jpg", MarkerColor.BLUE, false), other);
     }
