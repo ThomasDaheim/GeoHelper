@@ -383,8 +383,27 @@ public class LeafletMapView extends StackPane {
      */
     public void showTrack(String id, List<TrackLine> lines) {
         whenReady("geoShowTrack(" + Js.string(id) + ", " + lines.stream()
-                .map(line -> "{\"coords\":" + coordinates(line.points()) + ",\"color\":" + Js.string(line.color()) + "}")
+                .map(line -> "{\"coords\":" + coordinates(line.points()) + "," + styleJson(line.color(), line.weight(), line.opacity(), line.lineCap())
+                        + ",\"tooltip\":" + (line.tooltip() != null ? Js.string(line.tooltip()) : "null") + "}")
                 .collect(Collectors.joining(",", "[", "]")) + ");");
+    }
+
+    private static String styleJson(String color, double weight, double opacity, String lineCap) {
+        return "\"color\":" + Js.string(color) + ",\"weight\":" + Js.number(weight) + ",\"opacity\":" + Js.number(opacity)
+                + ",\"lineCap\":" + Js.string(lineCap);
+    }
+
+    /**
+     * Changes the style of all lines of a shown track.
+     *
+     * @param id id of a track shown with showTrack()
+     * @param color CSS colour
+     * @param weight width in pixels
+     * @param opacity opacity, 0 .. 1
+     * @param lineCap end of the line: "round", "butt" or "square"
+     */
+    public void setTrackStyle(String id, String color, double weight, double opacity, String lineCap) {
+        whenReady("geoSetTrackStyle(" + Js.string(id) + ", {" + styleJson(color, weight, opacity, lineCap) + "});");
     }
 
     /**
@@ -495,7 +514,8 @@ public class LeafletMapView extends StackPane {
 
     // Leaflet repeats the world horizontally - longitudes outside -180 .. 180 are mapped back, latitudes clamped
     static LatLon normalized(double latitude, double longitude) {
-        final double wrapped = ((longitude + 180) % 360 + 360) % 360 - 180;
+        // only outside: the modulo arithmetic changes e.g. 11.15 to 11.149999999999977 (plan 3b)
+        final double wrapped = longitude >= -180 && longitude <= 180 ? longitude : ((longitude + 180) % 360 + 360) % 360 - 180;
         return new LatLon(Math.max(-90, Math.min(90, latitude)), wrapped);
     }
 

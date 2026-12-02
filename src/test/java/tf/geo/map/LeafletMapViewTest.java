@@ -553,6 +553,111 @@ class LeafletMapViewTest {
         assertEquals(List.of("hover a 46.5 11.5 true", "hover a 46.5 11.5 false", "hover c 46.5 11.5 true"), events);
     }
 
+    private static void showTrack(LeafletMapView map, String id, TrackLine... lines) {
+        FxTestSupport.onFx(() -> {
+            map.showTrack(id, List.of(lines));
+            return null;
+        });
+    }
+
+    private static List<LatLon> points(double... coordinates) {
+        final List<LatLon> result = new ArrayList<>();
+        for (int i = 0; i < coordinates.length; i += 2) {
+            result.add(new LatLon(coordinates[i], coordinates[i + 1]));
+        }
+        return result;
+    }
+
+    @Test
+    void trackLineStyleAndTooltip() {
+        final LeafletMapView map = FxTestSupport.readyMap();
+        showTrack(map, "t", new TrackLine(points(46, 11, 46.1, 11.1), "red", 5, 0.5, "square", "Tour 'A'"));
+        assertEquals("red|5|0.5|square", js(map, "var o = geoTrackLines('t')[0].options; [o.color, o.weight, o.opacity, o.lineCap].join('|')"));
+        assertEquals("Tour 'A'", js(map, "geoTrackLines('t')[0].getTooltip().getContent()"));
+        assertEquals(Boolean.TRUE, js(map, "geoTrackLines('t')[0].getTooltip().options.sticky"));
+        // GeoTagger's lines: defaults and no tooltip
+        showTrack(map, "g", new TrackLine(points(46, 11, 46.1, 11.1), "#ff0000"));
+        assertEquals("#ff0000|3|0.8|round|true", js(map, "var o = geoTrackLines('g')[0].options; [o.color, o.weight, o.opacity, o.lineCap, geoTrackLines('g')[0].getTooltip() === undefined || geoTrackLines('g')[0].getTooltip() === null].join('|')"));
+    }
+
+    @Test
+    void setTrackStyleChangesAllLines() {
+        final LeafletMapView map = FxTestSupport.readyMap();
+        showTrack(map, "t", new TrackLine(points(46, 11, 46.1, 11.1), "red"), new TrackLine(points(47, 12, 47.1, 12.1), "blue"));
+        FxTestSupport.onFx(() -> {
+            map.setTrackStyle("t", "green", 7, 0.3, "butt");
+            return null;
+        });
+        for (int i = 0; i < 2; i++) {
+            assertEquals("green|7|0.3|butt|true", js(map, "var l = geoTrackLines('t')[" + i + "]; var o = l.options;"
+                    + " [o.color, o.weight, o.opacity, o.lineCap, myMap.hasLayer(l)].join('|')"));
+        }
+    }
+
+    @Test
+    void trackLinesAccessor() {
+        final LeafletMapView map = FxTestSupport.readyMap();
+        showTrack(map, "t", new TrackLine(points(46, 11, 46.1, 11.1), "red"), new TrackLine(points(47, 12, 47.1, 12.1), "blue"));
+        assertEquals(2, number(js(map, "geoTrackLines('t').length")));
+        assertEquals(0, number(js(map, "geoTrackLines('unknown').length")));
+    }
+
+    @Test
+    void registeredLineIsRemovedWithTrack() {
+        final LeafletMapView map = FxTestSupport.readyMap();
+        js(map, "var drawn = L.polyline([[46, 11], [46.1, 11.1]]).addTo(myMap); geoRegisterTrack('r', drawn);");
+        assertEquals(Boolean.TRUE, js(map, "geoTrackLines('r')[0] === drawn"));
+        FxTestSupport.onFx(() -> {
+            map.removeTrack("r");
+            return null;
+        });
+        assertEquals(Boolean.FALSE, js(map, "myMap.hasLayer(drawn)"));
+        assertEquals(0, number(js(map, "geoTrackLines('r').length")));
+    }
+
+    @Test
+    void draggedMarkerMovesItsLinePoint() {
+        final LeafletMapView map = FxTestSupport.readyMap();
+        final List<String> events = listen(map);
+        showTrack(map, "t", new TrackLine(points(46, 11, 46.1, 11.1, 46.2, 11.2, 46.3, 11.3), "red"));
+        show(map, new MapMarker("m", new LatLon(46.2, 11.2), "m", MarkerColor.BLUE,
+                MarkerOptions.FIXED.withDraggable(true).withLinePoint(new LinePoint("t", 0, 2))));
+        js(map, "geoMarker('m').fire('dragstart'); geoMarker('m').setLatLng([46.25, 11.15]); geoMarker('m').fire('drag');");
+        assertEquals("46.25,11.15", js(map, "var p = geoTrackLines('t')[0].getLatLngs()[2]; p.lat + ',' + p.lng"));
+        assertEquals("46.1,11.1|46.3,11.3", js(map, "var l = geoTrackLines('t')[0].getLatLngs(); l[1].lat + ',' + l[1].lng + '|' + l[3].lat + ',' + l[3].lng"));
+        js(map, "geoMarker('m').fire('dragend');");
+        assertEquals(List.of("moved m 46.25 11.15"), events);
+    }
+
+    @Test
+    void draggedCircleMovesItsLinePoint() {
+        final LeafletMapView map = FxTestSupport.readyMap();
+        final List<String> events = listen(map);
+        // 8 digits as GPS devices write them - the point is found by its index
+        showTrack(map, "t", new TrackLine(points(46.00123456, 11.00123456, 46.10123456, 11.10123456, 46.20123456, 11.20123456), "red"));
+        show(map, new MapMarker("c", new LatLon(46.20123456, 11.20123456), "", new CircleIcon(4, "red", "yellow", 1, 1.0),
+                MarkerOptions.FIXED.withDraggable(true).withLinePoint(new LinePoint("t", 0, 2))));
+        js(map, "geoMarker('c').fire('mousedown'); myMap.fire('mousemove', {latlng: L.latLng(46.3, 11.3)});");
+        assertEquals(Boolean.FALSE, js(map, "myMap.dragging.enabled()"));
+        assertEquals("46.3,11.3", js(map, "var p = geoTrackLines('t')[0].getLatLngs()[2]; p.lat + ',' + p.lng"));
+        js(map, "geoMarker('c').fire('mouseup');");
+        assertEquals(Boolean.TRUE, js(map, "myMap.dragging.enabled()"));
+        assertEquals(List.of("moved c 46.3 11.3"), events);
+        // the map no longer moves the circle
+        js(map, "myMap.fire('mousemove', {latlng: L.latLng(45, 10)});");
+        assertEquals("46.3,11.3", js(map, "var p = geoMarker('c').getLatLng(); p.lat + ',' + p.lng"));
+    }
+
+    @Test
+    void circleWithoutDraggingStaysPut() {
+        final LeafletMapView map = FxTestSupport.readyMap();
+        final List<String> events = listen(map);
+        show(map, fixed("c", new CircleIcon(4, "red", "yellow", 1, 1.0), MarkerOptions.FIXED));
+        js(map, "geoMarker('c').fire('mousedown'); myMap.fire('mousemove', {latlng: L.latLng(46.3, 11.3)}); geoMarker('c').fire('mouseup');");
+        assertEquals("46.5,11.5", js(map, "var p = geoMarker('c').getLatLng(); p.lat + ',' + p.lng"));
+        assertEquals(List.of(), events);
+    }
+
     @Test
     void textsAreEscaped() {
         final LeafletMapView map = FxTestSupport.readyMap();

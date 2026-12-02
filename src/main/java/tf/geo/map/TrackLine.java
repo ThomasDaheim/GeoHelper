@@ -33,6 +33,19 @@ import tf.geo.LatLon;
  *
  * @param points points of the line
  * @param color CSS colour, e.g. "#e6194b" or "darkblue"
+ * @param weight width in pixels
+ * @param opacity opacity, 0 .. 1
+ * @param lineCap end of the line: "round", "butt" or "square"
+ * @param tooltip text shown while the mouse is over the line - null for none
  */
-public record TrackLine(List<LatLon> points, String color) {
+public record TrackLine(List<LatLon> points, String color, double weight, double opacity, String lineCap, String tooltip) {
+    /**
+     * A line 3 pixels wide, opacity 0.8, round ends, no tooltip - as GeoTagger shows its tracks.
+     *
+     * @param points points of the line
+     * @param color CSS colour, e.g. "#e6194b" or "darkblue"
+     */
+    public TrackLine(List<LatLon> points, String color) {
+        this(points, color, 3, 0.8, "round", null);
+    }
 }

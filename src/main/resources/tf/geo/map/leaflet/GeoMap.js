@@ -93,11 +93,67 @@ function geoCreateMarker(data) {
         var position = this.getLatLng();
         jscallback.markerHovered(this.geoId, position.lat, position.lng, false);
     });
-    marker.on('dragend', function () {
-        var position = this.getLatLng();
-        jscallback.markerMoved(this.geoId, position.lat, position.lng);
-    });
+    if (data.icon.kind === 'circle') {
+        if (data.draggable) {
+            geoMakeCircleDraggable(marker);
+        }
+    } else {
+        // the point of the line follows while dragging
+        marker.on('drag', function () {
+            geoMoveLinePoint(this.geoLine, this.getLatLng());
+        });
+        marker.on('dragend', function () {
+            var position = this.getLatLng();
+            jscallback.markerMoved(this.geoId, position.lat, position.lng);
+        });
+    }
     return marker;
+}
+
+// line: {track, index, point} of a marker or null - the point is found by its index, not by its position (the
+// positions of line and marker may differ in the last digits)
+function geoMoveLinePoint(line, latlng) {
+    if (line === null || typeof line === 'undefined') {
+        return;
+    }
+    var lines = geoTrackLines(line.track);
+    if (line.index >= lines.length) {
+        return;
+    }
+    var latlngs = lines[line.index].getLatLngs();
+    if (line.point < latlngs.length) {
+        latlngs.splice(line.point, 1, L.latLng(latlng.lat, latlng.lng));
+        lines[line.index].setLatLngs(latlngs);
+    }
+}
+
+// a circle marker can't be dragged by Leaflet: mouse down on it, the map follows the mouse, mouse up ends it (same
+// as GPXEditor's former makeDraggable)
+function geoMakeCircleDraggable(marker) {
+    var follow = function (e) {
+        marker.setLatLng(e.latlng);
+        geoMoveLinePoint(marker.geoLine, e.latlng);
+    };
+    var dragging = false;
+    var end = function () {
+        if (!dragging) {
+            return;
+        }
+        dragging = false;
+        myMap.dragging.enable();
+        myMap.off('mousemove', follow);
+        myMap.off('mouseup', end);
+        var position = marker.getLatLng();
+        jscallback.markerMoved(marker.geoId, position.lat, position.lng);
+    };
+    marker.on('mousedown', function () {
+        dragging = true;
+        myMap.dragging.disable();
+        myMap.on('mousemove', follow);
+        // the mouse may be released beside the circle
+        myMap.on('mouseup', end);
+    });
+    marker.on('mouseup', end);
 }
 
 // list: [{id, lat, lng, title, icon: {kind, ...}, clustered, draggable, clickable, zIndexOffset, label, highlighted, line}]
@@ -134,14 +190,43 @@ function geoRemoveTrack(id) {
     }
 }
 
-// lines: [{coords: [[lat, lng], ...], color: "..."}] - shown, hidden and removed together
+// lines: [{coords: [[lat, lng], ...], color, weight, opacity, lineCap, tooltip}] - shown, hidden and removed together
 function geoShowTrack(id, lines) {
     geoRemoveTrack(id);
     var polylines = [];
     for (var i = 0; i < lines.length; i++) {
-        polylines.push(L.polyline(lines[i].coords, { color: lines[i].color, weight: 3, opacity: 0.8 }));
+        var polyline = L.polyline(lines[i].coords, { color: lines[i].color, weight: lines[i].weight,
+            opacity: lines[i].opacity, lineCap: lines[i].lineCap });
+        if (lines[i].tooltip !== null) {
+            polyline.bindTooltip(lines[i].tooltip, { sticky: true });
+        }
+        polylines.push(polyline);
     }
     geoTracks[id] = L.featureGroup(polylines).addTo(myMap);
+}
+
+// style: {color, weight, opacity, lineCap} for all lines of the track
+function geoSetTrackStyle(id, style) {
+    var lines = geoTrackLines(id);
+    for (var i = 0; i < lines.length; i++) {
+        lines[i].setStyle(style);
+        // the canvas of GPXEditor doesn't always repaint after setStyle - same as its former updateMarkerStyle
+        if (myMap.hasLayer(lines[i])) {
+            lines[i].remove();
+            lines[i].addTo(myMap);
+        }
+    }
+}
+
+// the lines of a track, e.g. for own scripts that edit them - empty for an unknown track
+function geoTrackLines(id) {
+    return geoTracks[id] ? geoTracks[id].getLayers() : [];
+}
+
+// a line that exists already (e.g. drawn by the user) becomes the track with this id - removed with removeTrack
+function geoRegisterTrack(id, layer) {
+    geoRemoveTrack(id);
+    geoTracks[id] = L.featureGroup([layer]).addTo(myMap);
 }
 
 function geoSetTrackVisible(id, visible) {
