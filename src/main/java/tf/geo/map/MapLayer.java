@@ -39,7 +39,8 @@ import java.util.List;
  * @param attribution copyright text shown on the map (HTML)
  * @param tileLayerClass Leaflet class and options to use
  * @param type base layer or overlay
- * @param zIndex order of overlays on top of each other (higher is on top) - 0 leaves it to Leaflet
+ * @param zIndex order of overlays on top of each other (higher is on top) - 0 leaves it to Leaflet; with a layer control
+ *        (more than one layer) Leaflet numbers the layers itself in the order of the control and this value has no effect
  */
 public record MapLayer(String name, String url, String apiKey, int minZoom, int maxZoom, String attribution,
         TileLayerClass tileLayerClass, LayerType type, int zIndex) {

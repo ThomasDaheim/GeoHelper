@@ -49,6 +49,14 @@ public record MapConfig(List<MapLayer> baseLayers, List<MapLayer> overlays, LatL
     /**
      * Copies the lists and checks the layer types.
      *
+     * @param baseLayers base layers - the first one is shown, a layer control appears for more than one layer in all
+     * @param overlays overlays - switched on and off in the layer control, none shown at the start
+     * @param initialCenter center at the start
+     * @param initialZoom zoom at the start (0 - 18)
+     * @param clusterRadius markers closer than this (pixels) are bundled - markercluster can't set a minimum count
+     * @param noClusteringFromZoom from this zoom on markers aren't bundled anymore
+     * @param zoomControl where the zoom buttons are
+     * @param features parts of the map to switch on, e.g. the coordinates
      * @throws IllegalArgumentException if a base layer is an overlay or the other way round
      */
     public MapConfig {
