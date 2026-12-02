@@ -59,6 +59,11 @@ import tf.geo.LatLon;
  * leafletmap) and decoupled: no preferences, no TrackMap.
  * Markers are kept by id: showMarkers() gets all wanted markers and sends only the changes to the page.
  * Calls before the map is ready are kept and executed once it is.
+ * <p>
+ * Extending the map (e.g. GPXEditor's TrackMap): a subclass loads its own scripts and styles in {@link #onMapCreated()}
+ * with {@link #runScript(Class, String)} and {@link #addStyle(Class, String)}, runs JavaScript with
+ * {@link #execScript(String)} or {@link #whenReady(String)} and passes its own {@link MapCallback} subclass to
+ * {@link #LeafletMapView(MapCallback)} for its own callback methods.
  */
 public class LeafletMapView extends StackPane {
     private static final Logger LOGGER = Logger.getLogger(LeafletMapView.class.getName());
@@ -69,7 +74,7 @@ public class LeafletMapView extends StackPane {
     private final WebView webView = new WebView();
     private final WebEngine engine = webView.getEngine();
     // field: the WebView only keeps a weak reference to the bridge object
-    private final MapCallback callback = new MapCallback();
+    private final MapCallback callback;
     private final Map<String, MapMarker> shownMarkers = new LinkedHashMap<>();
     private final List<Runnable> pending = new ArrayList<>();
     private boolean ready = false;
@@ -79,7 +84,20 @@ public class LeafletMapView extends StackPane {
     // where the ctrl + drag started - null while no area is drawn
     private Point2D selectStart;
 
+    /**
+     * Creates the map view - it shows no map until {@link #displayMap(MapConfig)}.
+     */
     public LeafletMapView() {
+        this(new MapCallback());
+    }
+
+    /**
+     * Creates the map view with an own bridge object, e.g. with further callback methods for own scripts.
+     *
+     * @param callback "jscallback" and "console" of the page - a public class with public methods
+     */
+    protected LeafletMapView(MapCallback callback) {
+        this.callback = Objects.requireNonNull(callback);
         getChildren().add(webView);
         // the application shows its own context menu
         webView.setContextMenuEnabled(false);
@@ -147,13 +165,20 @@ public class LeafletMapView extends StackPane {
     }
 
     /**
-     * Loads the map page and creates the map.
+     * Loads the map page and creates the map. Called again it loads a new page: calls until it is ready go to the new
+     * page, markers shown on the old page are shown again by the next showMarkers().
      *
      * @param config layers and initial view
      * @return completed once the map is ready - exceptionally with IllegalStateException if the page can't be loaded
      */
     public CompletableFuture<Void> displayMap(MapConfig config) {
         Objects.requireNonNull(config);
+        if (ready) {
+            // a new page (plan 3a, K9) - nothing of the old one is on it; calls still waiting for the first page
+            // (not ready yet) stay and go to the new one
+            ready = false;
+            shownMarkers.clear();
+        }
         final CompletableFuture<Void> result = new CompletableFuture<>();
         engine.setJavaScriptEnabled(true);
         final ChangeListener<Worker.State> loaded = new ChangeListener<>() {
@@ -175,18 +200,20 @@ public class LeafletMapView extends StackPane {
         return result;
     }
 
-    // same order as GPXEditor: callback, styles, scripts, layers, map, controls - then our own script
+    // same order as GPXEditor: callback, styles, scripts, layers, map, controls - then our own script, then the hook
     private void setUpMap(MapConfig config) {
         final JSObject window = (JSObject) engine.executeScript("window");
         window.setMember("jscallback", callback);
+        // console.log / warn / error of all scripts - e.g. GPXEditor's scripts use them
+        window.setMember("console", callback);
 
-        addStyle(LEAFLET + ".css");
-        addStyle("markercluster/MarkerCluster.min.css");
-        addStyle("markercluster/MarkerCluster.Default.min.css");
-        runScript(LEAFLET + ".js");
-        runScript("leaflet-color-markers/leaflet-color-markers.min.js");
-        runScript("markercluster/leaflet.markercluster-src.min.js");
-        runScript("QuadKeyTileLayer.min.js");
+        addOwnStyle(LEAFLET + ".css");
+        addOwnStyle("markercluster/MarkerCluster.min.css");
+        addOwnStyle("markercluster/MarkerCluster.Default.min.css");
+        runOwnScript(LEAFLET + ".js");
+        runOwnScript("leaflet-color-markers/leaflet-color-markers.min.js");
+        runOwnScript("markercluster/leaflet.markercluster-src.min.js");
+        runOwnScript("QuadKeyTileLayer.min.js");
 
         final List<MapLayer> layers = config.baseLayers();
         execScript("var baseMaps = {" + layers.stream()
@@ -210,12 +237,29 @@ public class LeafletMapView extends StackPane {
         execScript("var geoClusterOptions = {maxClusterRadius: " + config.clusterRadius()
                 + ", disableClusteringAtZoom: " + config.noClusteringFromZoom()
                 + ", spiderfyOnMaxZoom: true, chunkedLoading: false};");
-        runScript("GeoMap.js");
+        runOwnScript("GeoMap.js");
+
+        onMapCreated();
 
         ready = true;
         final List<Runnable> calls = new ArrayList<>(pending);
         pending.clear();
         calls.forEach(Runnable::run);
+    }
+
+    /**
+     * Hook for subclasses: called once per page after the map, its layers, controls and scripts exist - before
+     * {@link #isReady()} is true and the calls waiting for the map are executed. E.g. to load own scripts and styles.
+     */
+    protected void onMapCreated() {
+        // nothing to add here
+    }
+
+    /**
+     * @return the bridge object of the page - for subclasses with their own MapCallback
+     */
+    protected MapCallback callback() {
+        return callback;
     }
 
     /**
@@ -416,7 +460,12 @@ public class LeafletMapView extends StackPane {
                 .collect(Collectors.joining(",", "[", "]"));
     }
 
-    private void whenReady(String script) {
+    /**
+     * Runs the script once the map is ready - right away if it is, otherwise after the page is set up.
+     *
+     * @param script JavaScript for the map page
+     */
+    protected void whenReady(String script) {
         if (ready) {
             execScript(script);
         } else {
@@ -424,17 +473,39 @@ public class LeafletMapView extends StackPane {
         }
     }
 
-    private void addStyle(String resource) {
-        execScript("var geoStyle = document.createElement('style'); geoStyle.textContent = " + Js.string(resourceText(resource))
-                + "; document.head.appendChild(geoStyle);");
+    /**
+     * Adds a style sheet from the resources to the page, e.g. in {@link #onMapCreated()}.
+     *
+     * @param anchor class whose module / class loader has the resource - e.g. the subclass
+     * @param resource absolute resource path, e.g. "/leaflet/MyStyle.css"
+     * @throws IllegalStateException if the resource doesn't exist
+     */
+    protected void addStyle(Class<?> anchor, String resource) {
+        execScript("var geoStyle = document.createElement('style'); geoStyle.textContent = "
+                + Js.string(resourceText(anchor, resource)) + "; document.head.appendChild(geoStyle);");
     }
 
-    private void runScript(String resource) {
-        execScript(resourceText(resource));
+    /**
+     * Runs a script from the resources in the page, e.g. in {@link #onMapCreated()}.
+     *
+     * @param anchor class whose module / class loader has the resource - e.g. the subclass
+     * @param resource absolute resource path, e.g. "/leaflet/MyScript.js"
+     * @throws IllegalStateException if the resource doesn't exist
+     */
+    protected void runScript(Class<?> anchor, String resource) {
+        execScript(resourceText(anchor, resource));
     }
 
-    private static String resourceText(String resource) {
-        try (InputStream in = LeafletMapView.class.getResourceAsStream(RESOURCES + resource)) {
+    private void addOwnStyle(String resource) {
+        addStyle(LeafletMapView.class, RESOURCES + resource);
+    }
+
+    private void runOwnScript(String resource) {
+        runScript(LeafletMapView.class, RESOURCES + resource);
+    }
+
+    private static String resourceText(Class<?> anchor, String resource) {
+        try (InputStream in = anchor.getResourceAsStream(resource)) {
             if (in == null) {
                 throw new IllegalStateException("Missing map resource " + resource);
             }
@@ -444,7 +515,13 @@ public class LeafletMapView extends StackPane {
         }
     }
 
-    private Object execScript(String script) {
+    /**
+     * Runs a script in the page right away - failures are logged.
+     *
+     * @param script JavaScript for the map page
+     * @return the result of the script, null if it failed
+     */
+    protected Object execScript(String script) {
         try {
             return engine.executeScript(script);
         } catch (JSException ex) {

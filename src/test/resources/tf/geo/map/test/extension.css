@@ -1,0 +1,2 @@
+/* style of an extension of the map - loaded by ExtendedMapViewTest in onMapCreated() */
+.test-extension { color: rgb(1, 2, 3); }

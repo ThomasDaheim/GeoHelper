@@ -289,6 +289,62 @@ class LeafletMapViewTest {
     }
 
     @Test
+    void secondDisplayMapStartsAgain() throws Exception {
+        final LeafletMapView map = FxTestSupport.readyMap();
+        FxTestSupport.onFx(() -> {
+            map.showMarkers(List.of(marker("a", 46, false)));
+            return null;
+        });
+        assertEquals(1, number(js(map, "geoMarkerCount()")));
+
+        // e.g. GPXEditor after Preferences -> Import: a new page - calls until it is ready go to the new page
+        final List<Boolean> readyAfterCall = new ArrayList<>();
+        final CompletableFuture<Void> loaded = FxTestSupport.onFx(() -> {
+            final CompletableFuture<Void> result = map.displayMap(MapConfig.defaults());
+            readyAfterCall.add(map.isReady());
+            map.showMarkers(List.of(marker("a", 46, false)));
+            return result;
+        });
+        loaded.get(30, TimeUnit.SECONDS);
+        assertEquals(List.of(false), readyAfterCall);
+        assertEquals(1, number(js(map, "geoMarkerCount()")));
+    }
+
+    /**
+     * Counts the console output of the page.
+     */
+    public static final class CountingCallback extends MapCallback {
+        private final List<String> calls = new ArrayList<>();
+
+        @Override
+        public void log(String message) {
+            calls.add("log " + message);
+        }
+
+        @Override
+        public void warn(String message) {
+            calls.add("warn " + message);
+        }
+
+        @Override
+        public void error(String message) {
+            calls.add("error " + message);
+        }
+    }
+
+    @Test
+    void consoleGoesToCallback() throws Exception {
+        final CountingCallback callback = new CountingCallback();
+        final LeafletMapView map = FxTestSupport.onFx(() -> new LeafletMapView(callback));
+        FxTestSupport.onFx(() -> {
+            new Scene(map, 800, 600);
+            return map.displayMap(MapConfig.defaults());
+        }).get(30, TimeUnit.SECONDS);
+        js(map, "console.log('a'); console.warn('b'); console.error('c');");
+        assertEquals(List.of("log a", "warn b", "error c"), callback.calls);
+    }
+
+    @Test
     void markerEventsReachTheListener() {
         final LeafletMapView map = FxTestSupport.readyMap();
         final List<String> events = new ArrayList<>();

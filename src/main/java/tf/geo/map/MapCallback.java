@@ -32,13 +32,19 @@ import java.util.logging.Logger;
 /**
  * Bridge object "jscallback" - JavaScript in the map page calls these methods, same as in GPXEditor.
  * Must be public with public methods, otherwise the WebView can't call them.
+ * It is also the "console" of the page (log, warn, error).
+ * An application that extends the map (e.g. GPXEditor's TrackMap) extends it with its own public methods for its own
+ * scripts and passes it to LeafletMapView(MapCallback) - the subclass must be public as well.
  */
-public final class MapCallback {
+public class MapCallback {
     private static final Logger LOGGER = Logger.getLogger(MapCallback.class.getName());
 
     private MapListener listener = new MapListener() { };
 
-    MapCallback() {
+    /**
+     * Creates the bridge - for LeafletMapView and its subclasses.
+     */
+    protected MapCallback() {
     }
 
     void setListener(MapListener listener) {
@@ -76,9 +82,23 @@ public final class MapCallback {
     }
 
     /**
-     * @param message debug output of the scripts
+     * @param message debug output of the scripts, also console.log()
      */
     public void log(String message) {
         LOGGER.log(Level.FINE, message);
+    }
+
+    /**
+     * @param message console.warn() of the scripts
+     */
+    public void warn(String message) {
+        LOGGER.log(Level.WARNING, message);
+    }
+
+    /**
+     * @param message console.error() of the scripts
+     */
+    public void error(String message) {
+        LOGGER.log(Level.SEVERE, message);
     }
 }
