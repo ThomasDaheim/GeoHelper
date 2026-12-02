@@ -227,17 +227,31 @@ public class LeafletMapView extends StackPane {
         if (!layers.isEmpty()) {
             map.append(", layers: [baseMaps[").append(Js.string(layers.get(0).name())).append("]]");
         }
-        map.append("});\nmyMap.attributionControl.setPrefix('Leaflet');");
+
+        // always defined - scripts of the applications read it (e.g. GPXEditor's LayerControl.js)
+        execScript("var overlayMaps = {" + config.overlays().stream()
+                .map(layer -> Js.string(layer.name()) + ": " + layer.jsCode())
+                .collect(Collectors.joining(",\n")) + "};");
+        // own zoom control below - its position comes from the config
+        map.append(", zoomControl: false});\nmyMap.attributionControl.setPrefix('Leaflet');");
         execScript(map.toString());
-        if (layers.size() > 1) {
-            execScript("L.control.layers(baseMaps).addTo(myMap);");
+        if (layers.size() + config.overlays().size() > 1) {
+            execScript("var controlLayer = L.control.layers(baseMaps, overlayMaps).addTo(myMap);");
         }
         execScript("L.control.scale({imperial: false}).addTo(myMap);");
+        // after the layer control: in the same corner the zoom buttons are below it - as in GPXEditor (plan 3a)
+        if (config.zoomControl() != ZoomControl.NONE) {
+            execScript("L.control.zoom({position: " + Js.string(config.zoomControl().position()) + "}).addTo(myMap);");
+        }
         // read by GeoMap.js - no chunkedLoading, see there
         execScript("var geoClusterOptions = {maxClusterRadius: " + config.clusterRadius()
                 + ", disableClusteringAtZoom: " + config.noClusteringFromZoom()
                 + ", spiderfyOnMaxZoom: true, chunkedLoading: false};");
         runOwnScript("GeoMap.js");
+        for (MapFeature feature : config.features()) {
+            feature.styles().forEach(this::addOwnStyle);
+            feature.scripts().forEach(this::runOwnScript);
+        }
 
         onMapCreated();
 

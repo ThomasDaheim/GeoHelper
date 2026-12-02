@@ -75,10 +75,18 @@ final class FxTestSupport {
      * @return a map in a scene (800 x 600), loaded and ready
      */
     static LeafletMapView readyMap() {
+        return readyMap(MapConfig.defaults());
+    }
+
+    /**
+     * @param config what the map shows
+     * @return a map in a scene (800 x 600), loaded and ready
+     */
+    static LeafletMapView readyMap(MapConfig config) {
         final LeafletMapView map = onFx(LeafletMapView::new);
         final CompletableFuture<Void> ready = onFx(() -> {
             new Scene(map, 800, 600);
-            return map.displayMap(MapConfig.defaults());
+            return map.displayMap(config);
         });
         try {
             ready.get(30, TimeUnit.SECONDS);

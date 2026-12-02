@@ -7,13 +7,16 @@ Used by [GeoTagger](https://github.com/ThomasDaheim/GeoTagger) 1.0.
 
 * `tf.geo.map.LeafletMapView`: Leaflet map in a JavaFX WebView - taken over from [GPXEditor](https://github.com/ThomasDaheim/GPXEditor) and decoupled from it
   * base layers without API key (OpenStreetMap, OpenTopoMap, Esri, Google, Bing, TopPlusOpen); Mapbox and OpenCycleMap with `MapLayer.withApiKey()`
+  * the layer catalog of GPXEditor as `MapLayer` constants: further base layers (ES Topo, Hike & Bike, MTB) and overlays (contour lines, hill shading, hiking / cycling / MTB trails, slopes, railways) - `MapLayer.LayerType` and a `zIndex` per layer; `withoutApiKey()` stays the list GeoTagger shows
+  * `MapConfig` with overlays (switched in the layer control), the position of the zoom buttons (`ZoomControl`, e.g. top right or none) and parts of the map to switch on (`MapFeature`); the short constructor and `defaults()` give the map as before: no overlays, zoom top left, coordinates
   * markers with an id, clustered unless selected; selected markers can be dragged
   * clustering set in `MapConfig`: radius (default 40 px) and the zoom from which markers aren't bundled anymore (default 15) - markercluster has no minimum count
   * tracks as one or more lines (`TrackLine`), each with its own colour - shown, hidden and removed together
   * callbacks for marker clicks and drags, and for an area drawn with Ctrl + drag (`MapListener.areaSelected`, as GPXEditor's waypoint selection)
   * pixel position to lat / lon (e.g. for drag & drop and context menus)
   * the view stays in the world with the markers when zoomed far out
-  * coordinates of the mouse and of the map center in the upper left corner, like GPXEditor
+  * coordinates of the mouse and of the map center in one box first in the upper left corner, above all other controls there (`MapFeature.COORDINATES`)
+  * extensible for an application's own map (e.g. GPXEditor's TrackMap): the hook `onMapCreated()` runs once per page before the map is ready, `runScript` / `addStyle` load own resources, `execScript` / `whenReady` run JavaScript, an own `MapCallback` subclass adds callback methods for own scripts; `console.log / warn / error` of the page go to the callback; a second `displayMap()` loads a new page and the calls until it is ready go there
   * popups at a marker (`MapPopup`: title, rows, lines of links) - also for a clustered marker; a click on a link calls `MapListener.popupLinkClicked`; clicks on markers and clusters leave it open, a click on the map closes it
   * a position without a file as a circle (`showPosition` / `hidePosition`), e.g. a selected track point; `markerIdAt(x, y)` tells which marker is at a point of the map, e.g. for its context menu
 * `tf.geo.LatLon`: a position; `distanceTo()` gives the great circle distance in meters
@@ -64,4 +67,4 @@ Optional<Place> place = geocoder.reverse(new LatLon(46.67, 11.16));   // Italien
 * Note on building: "gradlew build" compiles, tests and installs the jar into the local maven repo. Found there by the other repos during their build as `tf.GeoHelper:GeoHelper:<version>`. Requires JDK 25; Gradle comes via the wrapper.
 * Note on JavaFX: GeoHelper only compiles against JavaFX - the application brings it. It needs `javafx.web` (which requires `javafx.media`) and `netscape.javascript.JSObject` from JavaFX's `jdk-jsobject` via `--upgrade-module-path` - see build.gradle of GeoTagger or GPXEditor.
 * Note on Leaflet: version 1.8.0 - 1.9.4 leads to flickering tiles with JavaFX 20 and later.
-* Note on tests: the WebView tests start JavaFX without a window, but need a desktop session.
+* Note on tests: the WebView tests start JavaFX without a window, but need a desktop session. With the system property `tf.geo.map.offlineTiles=true` (set for the tests here, in GeoTagger and GPXEditor) all layers show an empty tile instead of loading tiles from the network.

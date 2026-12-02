@@ -26,7 +26,9 @@
 package tf.geo.map;
 
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import javafx.scene.Scene;
@@ -342,6 +344,58 @@ class LeafletMapViewTest {
         }).get(30, TimeUnit.SECONDS);
         js(map, "console.log('a'); console.warn('b'); console.error('c');");
         assertEquals(List.of("log a", "warn b", "error c"), callback.calls);
+    }
+
+    private static MapConfig config(List<MapLayer> overlays, ZoomControl zoomControl, Set<MapFeature> features) {
+        return new MapConfig(List.of(MapLayer.OPENSTREETMAP, MapLayer.OPENTOPOMAP), overlays, new LatLon(47, 11), 10, 40, 15,
+                zoomControl, features);
+    }
+
+    @Test
+    void overlaysAndLayerControl() {
+        final LeafletMapView map = FxTestSupport.readyMap(config(List.of(MapLayer.RAILWAY_LINES), ZoomControl.TOP_LEFT,
+                EnumSet.noneOf(MapFeature.class)));
+        assertEquals("Railways", js(map, "Object.keys(overlayMaps).join('|')"));
+        assertEquals(2, number(js(map, "document.querySelectorAll('.leaflet-control-layers input[type=radio]').length")));
+        assertEquals(1, number(js(map, "document.querySelectorAll('.leaflet-control-layers input[type=checkbox]').length")));
+        assertEquals("object", js(map, "typeof controlLayer"));
+        // the layer control numbers the layers itself (autoZIndex) - base layers below overlays, in their order
+        assertTrue(number(js(map, "overlayMaps['Railways'].options.zIndex")) > number(js(map, "baseMaps['OpenTopoMap'].options.zIndex")));
+        // the defaults have no overlays - but the variable exists for scripts that read it
+        assertEquals("", js(FxTestSupport.readyMap(), "Object.keys(overlayMaps).join('|')"));
+    }
+
+    @Test
+    void zoomControlTopRightOrNone() {
+        final LeafletMapView right = FxTestSupport.readyMap(config(List.of(), ZoomControl.TOP_RIGHT, EnumSet.noneOf(MapFeature.class)));
+        assertEquals(1, number(js(right, "document.querySelectorAll('.leaflet-top.leaflet-right .leaflet-control-zoom').length")));
+        assertEquals(0, number(js(right, "document.querySelectorAll('.leaflet-top.leaflet-left .leaflet-control-zoom').length")));
+        // below the layer control in the same corner - as in GPXEditor
+        assertEquals(Boolean.TRUE, js(right, "(function() { var c = Array.from(document.querySelector('.leaflet-top.leaflet-right').children);"
+                + " return c.indexOf(document.querySelector('.leaflet-control-layers')) < c.indexOf(document.querySelector('.leaflet-control-zoom')); })()"));
+        final LeafletMapView none = FxTestSupport.readyMap(config(List.of(), ZoomControl.NONE, EnumSet.noneOf(MapFeature.class)));
+        assertEquals(0, number(js(none, "document.querySelectorAll('.leaflet-control-zoom').length")));
+        assertEquals(1, number(js(FxTestSupport.readyMap(), "document.querySelectorAll('.leaflet-top.leaflet-left .leaflet-control-zoom').length")));
+    }
+
+    @Test
+    void coordinatesOnlyWithFeature() {
+        final LeafletMapView without = FxTestSupport.readyMap(config(List.of(), ZoomControl.TOP_LEFT, EnumSet.noneOf(MapFeature.class)));
+        assertEquals("undefined", js(without, "typeof geoCoordinatesText"));
+        assertEquals(0, number(js(without, "document.querySelectorAll('.geo-coordinates').length")));
+        final LeafletMapView with = FxTestSupport.readyMap(config(List.of(), ZoomControl.TOP_LEFT, EnumSet.of(MapFeature.COORDINATES)));
+        assertEquals("function", js(with, "typeof geoCoordinatesText"));
+        js(with, "myMap.fire('mousemove', {latlng: L.latLng(47.123456, 11.654321)}); myMap.setView([46.5, 10.5], 12, {animate: false});");
+        assertEquals("Mouse: 47.12346 | 11.65432\nCenter: 46.50000 | 10.50000", js(with, "geoCoordinatesText()"));
+    }
+
+    @Test
+    void coordinatesFirstInTopLeft() {
+        final LeafletMapView map = FxTestSupport.readyMap(config(List.of(), ZoomControl.TOP_LEFT, EnumSet.of(MapFeature.COORDINATES)));
+        // e.g. a control of the application added later in the same corner
+        js(map, "L.control.scale({position: 'topleft'}).addTo(myMap);");
+        assertEquals(Boolean.TRUE, js(map, "document.querySelector('.leaflet-top.leaflet-left').children[0].classList.contains('geo-coordinates')"));
+        assertEquals(3, number(js(map, "document.querySelector('.leaflet-top.leaflet-left').children.length")));
     }
 
     @Test

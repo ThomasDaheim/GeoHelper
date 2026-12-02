@@ -103,6 +103,8 @@ tasks.named('test', Test) {
             '--enable-native-access', 'ALL-UNNAMED')
     // the WebView needs a real toolkit
     systemProperty 'java.awt.headless', 'false'
+    // no tiles from the network in the tests (plan 3a, K11)
+    systemProperty 'tf.geo.map.offlineTiles', 'true'
     testLogging.showStandardStreams = true
 }
 

@@ -25,20 +25,62 @@
  */
 package tf.geo.map;
 
+import java.util.Collections;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
 import tf.geo.LatLon;
 
 /**
  * What the map shows at the start and how it bundles markers.
  *
- * @param baseLayers base layers - the first one is shown, a layer control appears for more than one
+ * @param baseLayers base layers - the first one is shown, a layer control appears for more than one layer in all
+ * @param overlays overlays - switched on and off in the layer control, none shown at the start
  * @param initialCenter center at the start
  * @param initialZoom zoom at the start (0 - 18)
  * @param clusterRadius markers closer than this (pixels) are bundled - markercluster can't set a minimum count
  * @param noClusteringFromZoom from this zoom on markers aren't bundled anymore
+ * @param zoomControl where the zoom buttons are
+ * @param features parts of the map to switch on, e.g. the coordinates
  */
-public record MapConfig(List<MapLayer> baseLayers, LatLon initialCenter, int initialZoom, int clusterRadius,
-        int noClusteringFromZoom) {
+public record MapConfig(List<MapLayer> baseLayers, List<MapLayer> overlays, LatLon initialCenter, int initialZoom,
+        int clusterRadius, int noClusteringFromZoom, ZoomControl zoomControl, Set<MapFeature> features) {
+    /**
+     * Copies the lists and checks the layer types.
+     *
+     * @throws IllegalArgumentException if a base layer is an overlay or the other way round
+     */
+    public MapConfig {
+        baseLayers = List.copyOf(baseLayers);
+        overlays = List.copyOf(overlays);
+        Objects.requireNonNull(initialCenter);
+        Objects.requireNonNull(zoomControl);
+        // in the order of the enum - the scripts of the features run in this order
+        features = features.isEmpty() ? Set.of() : Collections.unmodifiableSet(EnumSet.copyOf(features));
+        if (baseLayers.stream().anyMatch(layer -> layer.type() != MapLayer.LayerType.BASE)) {
+            throw new IllegalArgumentException("Overlay in the base layers");
+        }
+        if (overlays.stream().anyMatch(layer -> layer.type() != MapLayer.LayerType.OVERLAY)) {
+            throw new IllegalArgumentException("Base layer in the overlays");
+        }
+    }
+
+    /**
+     * The map as before overlays and features existed: no overlays, zoom buttons top left, coordinates shown.
+     *
+     * @param baseLayers base layers - the first one is shown, a layer control appears for more than one
+     * @param initialCenter center at the start
+     * @param initialZoom zoom at the start (0 - 18)
+     * @param clusterRadius markers closer than this (pixels) are bundled
+     * @param noClusteringFromZoom from this zoom on markers aren't bundled anymore
+     */
+    public MapConfig(List<MapLayer> baseLayers, LatLon initialCenter, int initialZoom, int clusterRadius,
+            int noClusteringFromZoom) {
+        this(baseLayers, List.of(), initialCenter, initialZoom, clusterRadius, noClusteringFromZoom, ZoomControl.TOP_LEFT,
+                EnumSet.of(MapFeature.COORDINATES));
+    }
+
     /**
      * @return all layers without API key, centered on Central Europe, bundling within 40 px up to zoom 14
      */
