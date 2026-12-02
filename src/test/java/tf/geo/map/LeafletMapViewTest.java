@@ -421,4 +421,144 @@ class LeafletMapViewTest {
         js(map, "geoMarkers['s'].setLatLng([47, 12]); geoMarkers['s'].fire('dragend')");
         assertEquals(List.of("click s false", "moved s 47.0 12.0"), events);
     }
+
+    // 1x1 transparent PNG
+    private static final String PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+    private static final PngIcon ICON = new PngIcon("iconTest", PNG, 24, 24, 12, 13);
+
+    private static void show(LeafletMapView map, MapMarker... markers) {
+        FxTestSupport.onFx(() -> {
+            map.showMarkers(List.of(markers));
+            return null;
+        });
+    }
+
+    private static MapMarker fixed(String id, MapIcon icon, MarkerOptions options) {
+        return new MapMarker(id, new LatLon(46.5, 11.5), id, icon, options);
+    }
+
+    // counts the icons sent to the page from now on
+    private static void countIconsSent(LeafletMapView map) {
+        js(map, "var geoAddIconCalls = 0; var geoAddIconOriginal = geoAddIcon;"
+                + " geoAddIcon = function() { geoAddIconCalls++; return geoAddIconOriginal.apply(this, arguments); };");
+    }
+
+    @Test
+    void unclusteredMarkerIsOnMap() {
+        final LeafletMapView map = FxTestSupport.readyMap();
+        show(map, fixed("a", MarkerColor.GREEN, MarkerOptions.FIXED));
+        assertEquals(Boolean.TRUE, js(map, "myMap.hasLayer(geoMarker('a'))"));
+        assertEquals(0, number(js(map, "geoClusteredCount()")));
+        assertEquals(Boolean.FALSE, js(map, "geoMarker('a').options.draggable"));
+    }
+
+    @Test
+    void pngIconSentOncePerPage() throws Exception {
+        final LeafletMapView map = FxTestSupport.readyMap();
+        countIconsSent(map);
+        show(map, fixed("a", ICON, MarkerOptions.FIXED), fixed("b", ICON, MarkerOptions.FIXED));
+        show(map, fixed("a", ICON, MarkerOptions.FIXED.withZIndexOffset(5)), fixed("c", ICON, MarkerOptions.FIXED));
+        FxTestSupport.onFx(() -> {
+            map.registerIcon(ICON);
+            return null;
+        });
+        assertEquals(1, number(js(map, "geoAddIconCalls")));
+        assertEquals("24,24", js(map, "geoIcon('iconTest').options.iconSize.join(',')"));
+        assertEquals("12,13", js(map, "geoIcon('iconTest').options.iconAnchor.join(',')"));
+        assertTrue(((String) js(map, "geoMarker('a')._icon.src")).startsWith("data:image/png;base64,"));
+
+        // a new page needs the icon again
+        FxTestSupport.onFx(() -> map.displayMap(MapConfig.defaults())).get(30, TimeUnit.SECONDS);
+        countIconsSent(map);
+        show(map, fixed("a", ICON, MarkerOptions.FIXED));
+        assertEquals(1, number(js(map, "geoAddIconCalls")));
+        assertEquals(Boolean.TRUE, js(map, "myMap.hasLayer(geoMarker('a'))"));
+    }
+
+    @Test
+    void colorIconIsKnownByName() {
+        final LeafletMapView map = FxTestSupport.readyMap();
+        assertEquals(Boolean.TRUE, js(map, "geoIcon('greenIcon') === greenIcon"));
+    }
+
+    @Test
+    void circleIconIsCircleMarker() {
+        final LeafletMapView map = FxTestSupport.readyMap();
+        show(map, fixed("c", new CircleIcon(4, "red", "yellow", 1, 1.0), MarkerOptions.FIXED));
+        assertEquals(Boolean.TRUE, js(map, "geoMarker('c') instanceof L.CircleMarker"));
+        assertEquals("4|red|yellow|1|1", js(map, "var o = geoMarker('c').options; [o.radius, o.color, o.fillColor, o.weight, o.fillOpacity].join('|')"));
+        assertEquals(Boolean.TRUE, js(map, "myMap.hasLayer(geoMarker('c'))"));
+    }
+
+    @Test
+    void labelIsPermanentTooltip() {
+        final LeafletMapView map = FxTestSupport.readyMap();
+        show(map, fixed("a", MarkerColor.BLUE, MarkerOptions.FIXED.withLabel("W1")));
+        assertEquals(Boolean.TRUE, js(map, "geoMarker('a').getTooltip().options.permanent"));
+        assertEquals("geo-label", js(map, "geoMarker('a').getTooltip().options.className"));
+        assertEquals("W1", js(map, "geoMarker('a').getTooltip().getContent()"));
+        // its style comes from GeoMap.css
+        assertEquals("14px", js(map, "getComputedStyle(document.querySelector('.geo-label')).fontSize"));
+    }
+
+    @Test
+    void highlightedHasRedBackground() {
+        final LeafletMapView map = FxTestSupport.readyMap();
+        show(map, fixed("a", ICON, MarkerOptions.FIXED.withHighlighted(true)));
+        assertEquals("red", js(map, "geoMarker('a')._icon.style.backgroundColor"));
+        show(map, fixed("a", ICON, MarkerOptions.FIXED));
+        assertTrue(!"red".equals(js(map, "geoMarker('a')._icon.style.backgroundColor")));
+    }
+
+    // listener that writes what it gets
+    private static List<String> listen(LeafletMapView map) {
+        final List<String> events = new ArrayList<>();
+        FxTestSupport.onFx(() -> {
+            map.setMapListener(new MapListener() {
+                @Override
+                public void markerClicked(String id, boolean shiftDown) {
+                    events.add("click " + id);
+                }
+
+                @Override
+                public void markerMoved(String id, LatLon position) {
+                    events.add("moved " + id + " " + position.latitude() + " " + position.longitude());
+                }
+
+                @Override
+                public void markerHovered(String id, LatLon position, boolean entered) {
+                    events.add("hover " + id + " " + position.latitude() + " " + position.longitude() + " " + entered);
+                }
+            });
+            return null;
+        });
+        return events;
+    }
+
+    @Test
+    void notClickableReportsNothing() {
+        final LeafletMapView map = FxTestSupport.readyMap();
+        final List<String> events = listen(map);
+        show(map, fixed("a", MarkerColor.BLUE, MarkerOptions.FIXED), fixed("b", MarkerColor.BLUE, MarkerOptions.FIXED.withClickable(true)));
+        js(map, "geoMarker('a').fire('click'); geoMarker('b').fire('click');");
+        assertEquals(List.of("click b"), events);
+    }
+
+    @Test
+    void hoverIsReported() {
+        final LeafletMapView map = FxTestSupport.readyMap();
+        final List<String> events = listen(map);
+        show(map, fixed("a", MarkerColor.BLUE, MarkerOptions.FIXED), fixed("c", new CircleIcon(4, "red", "yellow", 1, 1.0), MarkerOptions.FIXED));
+        js(map, "geoMarker('a').fire('mouseover'); geoMarker('a').fire('mouseout'); geoMarker('c').fire('mouseover');");
+        assertEquals(List.of("hover a 46.5 11.5 true", "hover a 46.5 11.5 false", "hover c 46.5 11.5 true"), events);
+    }
+
+    @Test
+    void textsAreEscaped() {
+        final LeafletMapView map = FxTestSupport.readyMap();
+        final String text = "O'Brien \"x\" \\ </script>\nVöls";
+        show(map, new MapMarker("q", new LatLon(46, 11), text, ICON, MarkerOptions.FIXED.withLabel(text)));
+        assertEquals(text, js(map, "geoMarker('q').options.title"));
+        assertEquals(text, js(map, "geoMarker('q').getTooltip().getContent()"));
+    }
 }

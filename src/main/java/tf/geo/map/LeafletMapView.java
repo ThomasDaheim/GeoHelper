@@ -31,6 +31,7 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -76,6 +77,8 @@ public class LeafletMapView extends StackPane {
     // field: the WebView only keeps a weak reference to the bridge object
     private final MapCallback callback;
     private final Map<String, MapMarker> shownMarkers = new LinkedHashMap<>();
+    // PNG icons sent to the page (or waiting for it) by name - a new page needs them again
+    private final Map<String, PngIcon> sentIcons = new HashMap<>();
     private final List<Runnable> pending = new ArrayList<>();
     private boolean ready = false;
     // smaller rectangles count as a click
@@ -178,6 +181,7 @@ public class LeafletMapView extends StackPane {
             // (not ready yet) stay and go to the new one
             ready = false;
             shownMarkers.clear();
+            sentIcons.clear();
         }
         final CompletableFuture<Void> result = new CompletableFuture<>();
         engine.setJavaScriptEnabled(true);
@@ -210,6 +214,7 @@ public class LeafletMapView extends StackPane {
         addOwnStyle(LEAFLET + ".css");
         addOwnStyle("markercluster/MarkerCluster.min.css");
         addOwnStyle("markercluster/MarkerCluster.Default.min.css");
+        addOwnStyle("GeoMap.css");
         runOwnScript(LEAFLET + ".js");
         runOwnScript("leaflet-color-markers/leaflet-color-markers.min.js");
         runOwnScript("markercluster/leaflet.markercluster-src.min.js");
@@ -298,6 +303,12 @@ public class LeafletMapView extends StackPane {
         diff.changed().forEach(marker -> shownMarkers.put(marker.id(), marker));
 
         final StringBuilder script = new StringBuilder();
+        // icons first - the markers use them
+        diff.changed().forEach(marker -> {
+            if (marker.icon() instanceof PngIcon icon) {
+                script.append(iconScript(icon));
+            }
+        });
         if (!diff.removed().isEmpty()) {
             script.append("geoRemoveMarkers([")
                     .append(diff.removed().stream().map(Js::string).collect(Collectors.joining(",")))
@@ -311,13 +322,57 @@ public class LeafletMapView extends StackPane {
         whenReady(script.toString());
     }
 
+    /**
+     * Makes a PNG known to the page as icon - also for own scripts, which get it with geoIcon(name). Sent once per page;
+     * markers with a PngIcon register it themselves.
+     *
+     * @param icon the icon
+     */
+    public void registerIcon(PngIcon icon) {
+        final String script = iconScript(icon);
+        if (!script.isEmpty()) {
+            whenReady(script);
+        }
+    }
+
+    // script that sends the icon to the page - empty if it was sent already
+    private String iconScript(PngIcon icon) {
+        if (icon.equals(sentIcons.get(icon.name()))) {
+            return "";
+        }
+        sentIcons.put(icon.name(), icon);
+        return "geoAddIcon(" + Js.string(icon.name()) + ", " + Js.string("data:image/png;base64," + icon.base64()) + ", "
+                + icon.width() + ", " + icon.height() + ", " + icon.anchorX() + ", " + icon.anchorY() + ");\n";
+    }
+
     private static String markerJson(MapMarker marker) {
+        final MarkerOptions options = marker.options();
+        final LinePoint line = options.linePoint();
         return "{\"id\":" + Js.string(marker.id())
                 + ",\"lat\":" + Js.number(marker.position().latitude())
                 + ",\"lng\":" + Js.number(marker.position().longitude())
-                + ",\"title\":" + Js.string(marker.title())
-                + ",\"icon\":" + Js.string(marker.color().jsIcon())
-                + ",\"selected\":" + marker.selected() + "}";
+                + ",\"title\":" + Js.string(Objects.requireNonNullElse(marker.title(), ""))
+                + ",\"icon\":" + iconJson(marker.icon())
+                + ",\"clustered\":" + options.clustered()
+                + ",\"draggable\":" + options.draggable()
+                + ",\"clickable\":" + options.clickable()
+                + ",\"zIndexOffset\":" + options.zIndexOffset()
+                + ",\"label\":" + (options.label() != null ? Js.string(options.label()) : "null")
+                + ",\"highlighted\":" + options.highlighted()
+                + ",\"line\":" + (line != null
+                        ? "{\"track\":" + Js.string(line.trackId()) + ",\"index\":" + line.line() + ",\"point\":" + line.point() + "}"
+                        : "null")
+                + "}";
+    }
+
+    private static String iconJson(MapIcon icon) {
+        return switch (icon) {
+            case MarkerColor color -> "{\"kind\":\"color\",\"name\":" + Js.string(color.jsIcon()) + "}";
+            case PngIcon png -> "{\"kind\":\"png\",\"name\":" + Js.string(png.name()) + "}";
+            case CircleIcon circle -> "{\"kind\":\"circle\",\"radius\":" + circle.radius()
+                    + ",\"color\":" + Js.string(circle.color()) + ",\"fillColor\":" + Js.string(circle.fillColor())
+                    + ",\"weight\":" + circle.weight() + ",\"fillOpacity\":" + Js.number(circle.fillOpacity()) + "}";
+        };
     }
 
     /**
@@ -465,6 +520,7 @@ public class LeafletMapView extends StackPane {
         ready = false;
         pending.clear();
         shownMarkers.clear();
+        sentIcons.clear();
         engine.load("about:blank");
     }
 

@@ -25,6 +25,7 @@
  */
 package tf.geo.map;
 
+import java.util.Objects;
 import tf.geo.LatLon;
 
 /**
@@ -33,8 +34,42 @@ import tf.geo.LatLon;
  * @param id unique id - used for updates and in the callbacks
  * @param position where the marker is
  * @param title tooltip of the marker
- * @param color colour of the icon
- * @param selected selected markers are not clustered, can be dragged and are on top
+ * @param icon what is shown: a colour, an own PNG or a circle
+ * @param options how it behaves: clustering, dragging, clicking, ...
  */
-public record MapMarker(String id, LatLon position, String title, MarkerColor color, boolean selected) {
+public record MapMarker(String id, LatLon position, String title, MapIcon icon, MarkerOptions options) {
+    /**
+     * @param id unique id - used for updates and in the callbacks
+     * @param position where the marker is
+     * @param title tooltip of the marker
+     * @param icon what is shown: a colour, an own PNG or a circle
+     * @param options how it behaves: clustering, dragging, clicking, ...
+     */
+    public MapMarker {
+        Objects.requireNonNull(id);
+        Objects.requireNonNull(position);
+        Objects.requireNonNull(icon);
+        Objects.requireNonNull(options);
+    }
+
+    /**
+     * A coloured marker as GeoTagger uses it: clustered unless selected; a selected one can be dragged and is on top.
+     * All can be clicked.
+     *
+     * @param id unique id - used for updates and in the callbacks
+     * @param position where the marker is
+     * @param title tooltip of the marker
+     * @param color colour of the icon
+     * @param selected selected markers are not clustered, can be dragged and are on top
+     */
+    public MapMarker(String id, LatLon position, String title, MarkerColor color, boolean selected) {
+        this(id, position, title, color, new MarkerOptions(!selected, selected, true, selected ? 1000 : 0, null, false, null));
+    }
+
+    /**
+     * @return the colour of the icon - null for a PNG or a circle
+     */
+    public MarkerColor color() {
+        return icon instanceof MarkerColor color ? color : null;
+    }
 }

@@ -58,6 +58,13 @@ class MarkerDiffTest {
     }
 
     @Test
+    void changedOptionsAreChanges() {
+        final MapMarker plain = new MapMarker("a", new LatLon(46, 11), "a", MarkerColor.BLUE, MarkerOptions.FIXED);
+        final MapMarker highlighted = new MapMarker("a", new LatLon(46, 11), "a", MarkerColor.BLUE, MarkerOptions.FIXED.withHighlighted(true));
+        assertEquals(List.of(highlighted), MarkerDiff.between(Map.of("a", plain), List.of(highlighted)).changed());
+    }
+
+    @Test
     void duplicateIdsAreRejected() {
         assertThrows(IllegalArgumentException.class, () -> MarkerDiff.between(Map.of(), List.of(marker("a", 46), marker("a", 47))));
     }

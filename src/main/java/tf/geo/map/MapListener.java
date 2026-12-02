@@ -46,6 +46,16 @@ public interface MapListener {
     }
 
     /**
+     * The mouse entered or left a marker - e.g. for a context menu that depends on the marker under the mouse.
+     *
+     * @param id id of the marker
+     * @param position where the marker is
+     * @param entered true when the mouse entered it, false when it left
+     */
+    default void markerHovered(String id, LatLon position, boolean entered) {
+    }
+
+    /**
      * The user drew a rectangle with ctrl + drag - same as GPXEditor's selection of waypoints.
      *
      * @param southWest lower left corner

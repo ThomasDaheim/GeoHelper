@@ -10,6 +10,8 @@ Used by [GeoTagger](https://github.com/ThomasDaheim/GeoTagger) 1.0.
   * the layer catalog of GPXEditor as `MapLayer` constants: further base layers (ES Topo, Hike & Bike, MTB) and overlays (contour lines, hill shading, hiking / cycling / MTB trails, slopes, railways) - `MapLayer.LayerType` and a `zIndex` per layer; `withoutApiKey()` stays the list GeoTagger shows
   * `MapConfig` with overlays (switched in the layer control), the position of the zoom buttons (`ZoomControl`, e.g. top right or none) and parts of the map to switch on (`MapFeature`); the short constructor and `defaults()` give the map as before: no overlays, zoom top left, coordinates
   * markers with an id, clustered unless selected; selected markers can be dragged
+  * markers with an icon (`MapIcon`: a colour, an own PNG `PngIcon` or a circle `CircleIcon`) and options (`MarkerOptions`: clustered, draggable, clickable, zIndex, a permanent label, highlighted with a red background) - the short `MapMarker` constructor is GeoTagger's marker; a PNG is sent once per page, `registerIcon` makes one known to own scripts (`geoIcon(name)` in JavaScript, `geoMarker(id)` for a shown marker)
+  * `MapListener.markerHovered` when the mouse enters or leaves a marker, e.g. for a context menu
   * clustering set in `MapConfig`: radius (default 40 px) and the zoom from which markers aren't bundled anymore (default 15) - markercluster has no minimum count
   * tracks as one or more lines (`TrackLine`), each with its own colour - shown, hidden and removed together
   * callbacks for marker clicks and drags, and for an area drawn with Ctrl + drag (`MapListener.areaSelected`, as GPXEditor's waypoint selection)

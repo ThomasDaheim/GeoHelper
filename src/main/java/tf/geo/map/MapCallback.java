@@ -74,6 +74,16 @@ public class MapCallback {
     }
 
     /**
+     * @param id id of the marker under the mouse
+     * @param latitude latitude of the marker
+     * @param longitude longitude of the marker
+     * @param entered true when the mouse entered it, false when it left
+     */
+    public void markerHovered(String id, double latitude, double longitude, boolean entered) {
+        listener.markerHovered(id, LeafletMapView.normalized(latitude, longitude), entered);
+    }
+
+    /**
      * @param markerId id of the marker the popup belongs to
      * @param linkId id of the clicked link, see MapPopup.Link
      */

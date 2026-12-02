@@ -30,7 +30,7 @@ import java.util.Locale;
 /**
  * Colours of the markers - the icons of leaflet-color-markers.
  */
-public enum MarkerColor {
+public enum MarkerColor implements MapIcon {
     BLUE, RED, GREEN, ORANGE, YELLOW, VIOLET, GREY, BLACK;
 
     /**

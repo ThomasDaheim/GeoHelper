@@ -45,27 +45,74 @@ function geoRemoveMarker(id) {
     }
 }
 
-// list: [{id, lat, lng, title, icon, selected}] - replaces markers with the same id
+// own PNG icons by name (LeafletMapView.registerIcon) - the colours of leaflet-color-markers are global variables
+var geoIcons = {};
+function geoAddIcon(name, url, width, height, anchorX, anchorY) {
+    geoIcons[name] = L.icon({ iconUrl: url, iconSize: [width, height], iconAnchor: [anchorX, anchorY], popupAnchor: [0, 0] });
+}
+// for own scripts as well, e.g. GPXEditor's search results
+function geoIcon(name) {
+    return geoIcons.hasOwnProperty(name) ? geoIcons[name] : window[name];
+}
+function geoMarker(id) {
+    return geoMarkers[id];
+}
+
+function geoCreateMarker(data) {
+    var marker;
+    if (data.icon.kind === 'circle') {
+        // drawn by the renderer of the map, e.g. a canvas (GPXEditor)
+        marker = L.circleMarker([data.lat, data.lng], { radius: data.icon.radius, color: data.icon.color,
+            fillColor: data.icon.fillColor, weight: data.icon.weight, fillOpacity: data.icon.fillOpacity,
+            renderer: myMap.options.renderer });
+    } else {
+        marker = L.marker([data.lat, data.lng], { title: data.title, icon: geoIcon(data.icon.name),
+            draggable: data.draggable, zIndexOffset: data.zIndexOffset });
+        if (data.highlighted) {
+            // the icon is created each time the marker is added to the map
+            marker.on('add', function () {
+                this._icon.style.backgroundColor = 'red';
+            });
+        }
+    }
+    marker.geoId = data.id;
+    marker.geoLine = data.line;
+    if (data.label !== null) {
+        marker.bindTooltip(data.label, { permanent: true, direction: 'right', className: 'geo-label' });
+    }
+    if (data.clickable) {
+        marker.on('click', function (e) {
+            jscallback.markerClicked(this.geoId, e.originalEvent ? e.originalEvent.shiftKey : false);
+        });
+    }
+    marker.on('mouseover', function () {
+        var position = this.getLatLng();
+        jscallback.markerHovered(this.geoId, position.lat, position.lng, true);
+    });
+    marker.on('mouseout', function () {
+        var position = this.getLatLng();
+        jscallback.markerHovered(this.geoId, position.lat, position.lng, false);
+    });
+    marker.on('dragend', function () {
+        var position = this.getLatLng();
+        jscallback.markerMoved(this.geoId, position.lat, position.lng);
+    });
+    return marker;
+}
+
+// list: [{id, lat, lng, title, icon: {kind, ...}, clustered, draggable, clickable, zIndexOffset, label, highlighted, line}]
+// - replaces markers with the same id
 function geoUpdateMarkers(list) {
     var clustered = [];
     for (var i = 0; i < list.length; i++) {
         var data = list[i];
         geoRemoveMarker(data.id);
-        var marker = L.marker([data.lat, data.lng], { title: data.title, icon: window[data.icon],
-            draggable: data.selected, zIndexOffset: data.selected ? 1000 : 0 });
-        marker.geoId = data.id;
-        marker.on('click', function (e) {
-            jscallback.markerClicked(this.geoId, e.originalEvent ? e.originalEvent.shiftKey : false);
-        });
-        marker.on('dragend', function () {
-            var position = this.getLatLng();
-            jscallback.markerMoved(this.geoId, position.lat, position.lng);
-        });
+        var marker = geoCreateMarker(data);
         geoMarkers[data.id] = marker;
-        if (data.selected) {
-            geoSelected.addLayer(marker);
-        } else {
+        if (data.clustered) {
             clustered.push(marker);
+        } else {
+            geoSelected.addLayer(marker);
         }
     }
     geoCluster.addLayers(clustered);
