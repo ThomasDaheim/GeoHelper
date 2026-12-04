@@ -595,6 +595,19 @@ class LeafletMapViewTest {
     }
 
     @Test
+    void selectedCircleStaysOnTopAfterStyleChange() {
+        // review plan 3b, minor 4: the line is drawn anew for the style - a selected circle must stay above it
+        final LeafletMapView map = FxTestSupport.readyMap();
+        showTrack(map, "t", new TrackLine(points(46, 11, 46.1, 11.1), "red"));
+        show(map, fixed("c", new CircleIcon(4, "red", "yellow", 1, 1.0), MarkerOptions.FIXED));
+        FxTestSupport.onFx(() -> {
+            map.setTrackStyle("t", "green", 7, 0.3, "butt");
+            return null;
+        });
+        assertEquals(Boolean.TRUE, js(map, "var p = geoMarker('c')._path; p.parentNode.lastChild === p"));
+    }
+
+    @Test
     void trackLinesAccessor() {
         final LeafletMapView map = FxTestSupport.readyMap();
         showTrack(map, "t", new TrackLine(points(46, 11, 46.1, 11.1), "red"), new TrackLine(points(47, 12, 47.1, 12.1), "blue"));

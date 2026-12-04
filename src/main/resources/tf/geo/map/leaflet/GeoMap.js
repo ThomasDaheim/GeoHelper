@@ -248,6 +248,12 @@ function geoSetTrackStyle(id, style) {
             lines[i].addTo(myMap);
         }
     }
+    // the line is drawn last now - selected circles go on top again, otherwise they can't be grabbed at their center
+    geoSelected.eachLayer(function (layer) {
+        if (layer instanceof L.Path) {
+            layer.bringToFront();
+        }
+    });
 }
 
 // the lines of a track, e.g. for own scripts that edit them - empty for an unknown track
