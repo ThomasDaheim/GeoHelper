@@ -43,16 +43,16 @@ import tf.geo.LatLon;
 
 /**
  * Elevation from openrouteservice (https://openrouteservice.org/dev/#/api-docs/elevation) - like GPXEditor's
- * OpenElevationService: one point via /elevation/point, several via /elevation/line. Needs an API key; the free key
- * allows 40 requests per minute. At most BLOCK_SIZE points per call - the caller splits and waits
- * minRequestInterval() between the calls.
+ * OpenElevationService: one point via /point, several via /line of api.heigit.org/openelevationservice/v0
+ * (api.openrouteservice.org is gone since 24.11.2026). Needs an API key; the free key allows 40 requests per minute.
+ * At most BLOCK_SIZE points per call - the caller splits and waits minRequestInterval() between the calls.
  */
 public final class OpenRouteServiceElevationProvider implements ElevationProvider {
     /** points per request at most */
     public static final int BLOCK_SIZE = 1000;
 
-    private static final URI POINT_URL = URI.create("https://api.openrouteservice.org/elevation/point");
-    private static final URI LINE_URL = URI.create("https://api.openrouteservice.org/elevation/line");
+    private static final URI POINT_URL = URI.create("https://api.heigit.org/openelevationservice/v0/point");
+    private static final URI LINE_URL = URI.create("https://api.heigit.org/openelevationservice/v0/line");
     // 40 requests per minute with the free key
     private static final Duration MIN_REQUEST_INTERVAL = Duration.ofMillis(1500);
     private static final ObjectMapper MAPPER = new ObjectMapper();

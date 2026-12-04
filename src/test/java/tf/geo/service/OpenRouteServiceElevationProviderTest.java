@@ -51,7 +51,7 @@ class OpenRouteServiceElevationProviderTest {
 
         assertEquals(List.of(OptionalDouble.of(325)), ors(transport).elevations(List.of(MERAN)));
 
-        assertEquals(URI.create("https://api.openrouteservice.org/elevation/point"), transport.requests().get(0));
+        assertEquals(URI.create("https://api.heigit.org/openelevationservice/v0/point"), transport.requests().get(0));
         assertEquals("{\"format_in\":\"point\",\"format_out\":\"geojson\",\"geometry\":[11.16,46.67]}", transport.bodies().get(0));
         assertEquals("key", transport.lastHeaders().get("Authorization"));
     }
@@ -63,7 +63,7 @@ class OpenRouteServiceElevationProviderTest {
 
         assertEquals(List.of(OptionalDouble.of(325), OptionalDouble.of(262.5)), ors(transport).elevations(List.of(MERAN, BOZEN)));
 
-        assertEquals(URI.create("https://api.openrouteservice.org/elevation/line"), transport.requests().get(0));
+        assertEquals(URI.create("https://api.heigit.org/openelevationservice/v0/line"), transport.requests().get(0));
         assertEquals("{\"format_in\":\"polyline\",\"format_out\":\"geojson\",\"geometry\":[[11.16,46.67],[11.35,46.5]]}",
                 transport.bodies().get(0));
     }
